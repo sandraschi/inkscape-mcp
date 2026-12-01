@@ -1037,7 +1037,6 @@ dependencies = [
     { name = "fastmcp" },
     { name = "filetype" },
     { name = "httpx" },
-    { name = "inkex" },
     { name = "loguru" },
     { name = "numpy" },
     { name = "pillow" },
@@ -1083,6 +1082,9 @@ docs = [
     { name = "mkdocs-material" },
     { name = "mkdocstrings", extra = ["python"] },
 ]
+extensions = [
+    { name = "inkex" },
+]
 http = [
     { name = "fastapi" },
     { name = "httpx" },
@@ -1123,7 +1125,7 @@ requires-dist = [
     { name = "filetype", specifier = ">=1.2.0,<2.0.0" },
     { name = "httpx", specifier = ">=0.27.0,<1.0.0" },
     { name = "httpx", marker = "extra == 'http'", specifier = ">=0.24.0,<1.0.0" },
-    { name = "inkex", specifier = ">=1.2.0" },
+    { name = "inkex", marker = "extra == 'extensions'", specifier = ">=1.2.0" },
     { name = "isort", marker = "extra == 'dev'", specifier = ">=5.12.0,<6.0.0" },
     { name = "loguru", specifier = ">=0.7.0" },
     { name = "mkdocs", marker = "extra == 'dev'", specifier = ">=1.4.3,<2.0.0" },
@@ -1164,7 +1166,7 @@ requires-dist = [
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.22.0,<1.0.0" },
     { name = "uvicorn", extras = ["standard"], marker = "extra == 'http'", specifier = ">=0.22.0,<1.0.0" },
 ]
-provides-extras = ["http", "monitoring", "dev", "docs"]
+provides-extras = ["extensions", "http", "monitoring", "dev", "docs"]
 
 [package.metadata.requires-dev]
 dev = [

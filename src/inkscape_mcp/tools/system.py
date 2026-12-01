@@ -346,7 +346,7 @@ async def inkscape_system(
                 return SystemResult(
                     success=False,
                     operation="hands_in_command",
-                    message="action parameter is required (e.g. 'select-all;object-flip-horizontally')",
+                    message="action parameter is required (e.g. 'select-all;object-flip-horizontal'; list valid names with `inkscape --action-list`)",
                     data={},
                     execution_time_ms=0,
                     error="ValueError",

@@ -12,34 +12,40 @@ from pathlib import Path
 # directory (Claude Desktop's `uv run --directory ${PWD}` sets cwd to the
 # bundle root, but nothing else here should have to assume that holds).
 
-# File-based debug: log to a known path so we can see when/if this code runs.
-# Uses the current user's own LOCALAPPDATA rather than a path hardcoded to the
-# original author's machine (was "C:\Users\sandr\...", which doesn't exist on
-# other machines and crashed startup before main() ever ran).
-_LOG_DIR = Path(os.environ.get("LOCALAPPDATA", os.path.expanduser("~"))) / "ai.fleet.inkscape-mcp"
-try:
-    _LOG_DIR.mkdir(parents=True, exist_ok=True)
-except Exception:
-    pass
+# Startup diagnostics (PR #7, krolco). Files live under the current user's own
+# LOCALAPPDATA, never a path tied to one machine.
+#   run_server_crash.log - always written when main() raises: under Claude
+#                          Desktop this process's stderr is otherwise lost.
+#   run_server_debug.log - per-start trace, opt-in: INKSCAPE_MCP_DEBUG_LOG=1.
+_LOG_DIR = Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "ai.fleet.inkscape-mcp"
 _DBG = _LOG_DIR / "run_server_debug.log"
 _CRASH = _LOG_DIR / "run_server_crash.log"
+_DEBUG_LOG = os.environ.get("INKSCAPE_MCP_DEBUG_LOG", "").strip().lower() in ("1", "true", "yes")
 
-try:
-    with open(_DBG, "a") as f:
-        f.write(f"\n=== run_server.py started PID={os.getpid()} at {__import__('datetime').datetime.now()} ===\n")
-        f.write(f"  CWD: {os.getcwd()}\n")
-        f.write(f"  MCP_PORT: {os.environ.get('MCP_PORT', '(unset)')}\n")
-        f.write(f"  MCP_HOST: {os.environ.get('MCP_HOST', '(unset)')}\n")
-        f.write(f"  INKSCAPE_TAURI: {os.environ.get('INKSCAPE_TAURI', '(unset)')}\n")
-        f.write(f"  sys.argv: {sys.argv}\n")
-        f.flush()
-except Exception as exc:
+
+def _log(path: Path, text: str) -> None:
+    """Append to a diagnostics file. Logging must never break startup."""
     try:
-        with open(_CRASH, "a") as cf:
-            cf.write(f"run_server.py PID={os.getpid()} debug log ERROR: {exc}\n")
-            cf.flush()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("a", encoding="utf-8") as f:
+            f.write(text)
     except Exception:
-        pass  # never let debug logging itself crash startup
+        pass
+
+
+def _debug(text: str) -> None:
+    if _DEBUG_LOG:
+        _log(_DBG, text)
+
+
+_debug(
+    f"\n=== run_server.py started PID={os.getpid()} at {__import__('datetime').datetime.now()} ===\n"
+    f"  CWD: {Path.cwd()}\n"
+    f"  MCP_PORT: {os.environ.get('MCP_PORT', '(unset)')}\n"
+    f"  MCP_HOST: {os.environ.get('MCP_HOST', '(unset)')}\n"
+    f"  INKSCAPE_TAURI: {os.environ.get('INKSCAPE_TAURI', '(unset)')}\n"
+    f"  sys.argv: {sys.argv}\n"
+)
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
 
@@ -50,12 +56,13 @@ os.environ.setdefault("OTEL_PYTHON_CONTEXT", "contextvars_context")
 
 # Eager-import stdlib C extensions that are lazy-imported by other modules
 # and missed by PyInstaller's static analysis (plex-mcp postmortem).
-import _datetime  # noqa: F401
-import _strptime  # noqa: F401
+# (E402: these imports must come after the sys.path and env setup above.)
+import _datetime  # noqa: E402, F401
+import _strptime  # noqa: E402, F401
 
-import cachetools  # noqa: F401
+import cachetools  # noqa: E402, F401
 
-from inkscape_mcp.main import main
+from inkscape_mcp.main import main  # noqa: E402
 
 # Gated behind __name__ == "__main__" so mcpb/verify_pack.py's import-isolation
 # check (runpy.run_path(..., run_name="__mcpb_verify__")) can load this module
@@ -63,34 +70,32 @@ from inkscape_mcp.main import main
 # the server - which would otherwise block forever on stdio's stdin read loop
 # during what is supposed to be a fast, non-interactive packaging check.
 if __name__ == "__main__":
-    port = os.environ.get("MCP_PORT") or os.environ.get("PORT")
+    # Only the documented MCP_PORT switches to HTTP. The generic PORT variable is
+    # set by many unrelated tools and used to push a plain stdio launch into HTTP
+    # mode on a fixed port (PR #7).
+    port = os.environ.get("MCP_PORT")
     if port:
         host = os.environ.get("MCP_HOST", "127.0.0.1")
         sys.argv = ["run_server.py", "--mode", "http", "--host", host, "--port", str(port)]
 
-    try:
-        with open(_DBG, "a") as f:
-            f.write(f"  calling main() with sys.argv={sys.argv}\n")
-    except Exception:
-        pass
+    _debug(f"  calling main() with sys.argv={sys.argv}\n")
 
     try:
         main()
     except BaseException as exc:
-        # Log the full traceback so a crash here is diagnosable from the log file
-        # instead of disappearing into whatever swallows this process's stderr.
-        import traceback
-        try:
-            with open(_DBG, "a") as f:
-                f.write(f"  main() RAISED {type(exc).__name__}: {exc}\n")
-                f.write(traceback.format_exc())
-                f.write("\n")
-        except Exception:
-            pass
+        # SystemExit(0) and Ctrl+C are normal ways out, not crashes.
+        if not isinstance(exc, KeyboardInterrupt) and not (
+            isinstance(exc, SystemExit) and exc.code in (0, None)
+        ):
+            import traceback
+
+            _log(
+                _CRASH,
+                f"\n=== run_server.py PID={os.getpid()} at {__import__('datetime').datetime.now()} ===\n"
+                f"  sys.argv: {sys.argv}\n"
+                f"  main() RAISED {type(exc).__name__}: {exc}\n"
+                f"{traceback.format_exc()}\n",
+            )
         raise
 
-    try:
-        with open(_DBG, "a") as f:
-            f.write(f"  main() returned\n")
-    except Exception:
-        pass
+    _debug("  main() returned\n")

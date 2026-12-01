@@ -9,7 +9,7 @@
     "entry_point": "run_server.py",
     "mcp_config": {
       "command": "uv",
-      "args": ["run","--directory","${__dirname}","run_server.py"],
+      "args": ["run","--no-dev","--directory","${__dirname}","run_server.py"],
       "env": {
         "PYTHONPATH": "${__dirname}/src",
         "PYTHONUNBUFFERED": "1"

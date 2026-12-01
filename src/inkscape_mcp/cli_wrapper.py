@@ -369,9 +369,7 @@ class InkscapeCliWrapper:
         except Exception as e:
             raise InkscapeExecutionError(f"Command execution failed: {e}") from e
 
-    async def _run_subprocess(
-        self, cmd_args: list[str], timeout: int
-    ) -> tuple[str, str, int]:
+    async def _run_subprocess(self, cmd_args: list[str], timeout: int) -> tuple[str, str, int]:
         """Run one subprocess and return (stdout, stderr, returncode)."""
         process = await asyncio.create_subprocess_exec(
             *cmd_args,
@@ -395,7 +393,8 @@ class InkscapeCliWrapper:
         return (
             stdout.decode("utf-8", errors="replace"),
             stderr.decode("utf-8", errors="replace"),
-            process.returncode,
+            # communicate() has returned, so returncode is set; -1 only guards the type.
+            process.returncode if process.returncode is not None else -1,
         )
 
     def _get_environment(self) -> dict[str, str]:

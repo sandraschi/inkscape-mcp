@@ -13,6 +13,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from fastmcp import Context
+
 from .logging_config import get_logger
 
 logger = get_logger(__name__)
@@ -221,7 +223,7 @@ def register_agentic_tools(mcp_instance) -> None:
 
     @mcp_instance.tool(annotations=_mutating)
     async def generate_svg(
-        ctx: Any,
+        ctx: Context,
         description: str = "a simple geometric design",
         style_preset: str = "geometric",
         dimensions: str = "800x600",
@@ -360,10 +362,10 @@ def register_agentic_tools(mcp_instance) -> None:
 
     @mcp_instance.tool(annotations=_mutating)
     async def agentic_inkscape_workflow(
+        ctx: Context,
         workflow_prompt: str,
         available_operations: list[str] | None = None,
         max_steps: int = 5,
-        ctx: Any = None,
     ) -> dict[str, Any]:
         """Execute autonomous multi-step Inkscape workflows via FastMCP 3.1 SEP-1577.
 
@@ -424,12 +426,12 @@ def register_agentic_tools(mcp_instance) -> None:
 
     @mcp_instance.tool(annotations=_mutating)
     async def intelligent_vector_processing(
+        ctx: Context,
         documents: list[dict[str, Any]],
         processing_goal: str,
         available_operations: list[str],
         processing_strategy: str = "adaptive",
         max_steps: int = 5,
-        ctx: Any = None,
     ) -> dict[str, Any]:
         """Intelligent batch SVG/vector processing via FastMCP 3.1 SEP-1577 multi-step sampling.
 
@@ -496,10 +498,10 @@ def register_agentic_tools(mcp_instance) -> None:
 
     @mcp_instance.tool(annotations=_read_only)
     async def conversational_inkscape_assistant(
+        ctx: Context,
         user_query: str,
         context_level: str = "comprehensive",
         max_steps: int = 3,
-        ctx: Any = None,
     ) -> dict[str, Any]:
         """Conversational Inkscape assistant with SEP-1577 multi-step sampling.
 

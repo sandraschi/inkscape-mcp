@@ -108,13 +108,18 @@ fn free_port(port: u16) -> bool {
     {
         // Fire-and-forget kill via Start-Process (non-blocking).
         // The Python E10048 retry loop (5×5s) handles lingering processes.
+        //
+        // Never kill by OUR OWN process name or PID (issue #14): this used to
+        // Stop-Process / taskkill "inkscape-mcp-native", which is this app, so the
+        // window died about a second after launch. Only the backend is cleaned
+        // up, plus whoever owns the port as long as that is not us.
+        let own_pid = std::process::id();
         let kill = format!(
             "Start-Process powershell -WindowStyle Hidden -ArgumentList \
              '-NoProfile -Command \"Stop-Process -Name inkscape-mcp-backend -Force -ErrorAction SilentlyContinue; \
-             Stop-Process -Name inkscape-mcp-native -Force -ErrorAction SilentlyContinue; \
              taskkill /F /IM inkscape-mcp-backend.exe /T; \
-             taskkill /F /IM inkscape-mcp-native.exe /T; \
              Get-NetTCPConnection -LocalPort {port} -ErrorAction SilentlyContinue \
+             | Where-Object {{ $_.OwningProcess -ne {own_pid} }} \
              | ForEach-Object {{ taskkill /F /PID $_.OwningProcess /T }}\"'"
         );
         let _ = Command::new("powershell.exe")
@@ -156,7 +161,7 @@ pub fn spawn_backend(app: AppHandle, state: &BackendProcess) -> Result<String, S
         ),
     );
 
-    // Strip \\?\ prefix from the path — harmless for CreateProcess but 
+    // Strip \\?\ prefix from the path — harmless for CreateProcess but
     // avoids confusing child processes that inherit the path.
     let canon: PathBuf = backend_path.to_string_lossy().replace(r"\\?\", "").into();
     log_line(&app, &format!("spawning via: {canon:?}"));

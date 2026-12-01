@@ -811,6 +811,7 @@ class InkscapeMCPServer:
             verified: bool = False,
             targets: list[str] | None = None,
             allow_unverified: bool = False,
+            action: str = "",
         ) -> dict[str, Any]:
             """INKSCAPE_SYSTEM - Server/Inkscape status, help, diagnostics, version, extensions.
 
@@ -828,6 +829,9 @@ class InkscapeMCPServer:
                 limit: Max search_extensions results.
                 name / download_url / verified / targets: Pass straight through from the
                     search_extensions result you want to install_extension.
+                action: hands_in_command only - Inkscape action chain sent to the running
+                    GUI window, e.g. 'select-all;object-flip-horizontal'. Valid names:
+                    `inkscape --action-list`.
                 allow_unverified: install_extension refuses non-`verified` (Inkscape-reviewed)
                     packages unless this is true - it downloads and unpacks third-party code
                     that Inkscape will later execute, so verified is the safe default.
@@ -850,6 +854,7 @@ class InkscapeMCPServer:
                 verified=verified,
                 targets=targets,
                 allow_unverified=allow_unverified,
+                action=action,
                 cli_wrapper=self.cli_wrapper,
                 config=self.config,
             )

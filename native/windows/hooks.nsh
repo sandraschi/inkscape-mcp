@@ -1,25 +1,30 @@
 !macro KillFleetProcesses
-  DetailPrint "Stopping Inkscape MCP processes..."
+  DetailPrint "Stopping Inkscape MCP processes for this installation..."
 
-  ; Stop-Process (same-user) + taskkill /F /IM (any user).  If the process is
-  ; running as SYSTEM or another user, the Rust free_port() function has a UAC
-  ; elevation fallback that fires on the next app launch.
-  ExecWait 'powershell -NoProfile -Command "Stop-Process -Name inkscape-mcp-backend -Force -ErrorAction SilentlyContinue; Stop-Process -Name inkscape-mcp-native -Force -ErrorAction SilentlyContinue; taskkill /F /IM inkscape-mcp-backend.exe /T; taskkill /F /IM inkscape-mcp-native.exe /T"' $0
+  ; Never kill by image name alone (issue #15): `taskkill /F /IM
+  ; inkscape-mcp-backend.exe` also kills the long-lived *stdio* backend that other
+  ; MCP clients (Claude Desktop, editors, CI) start from their own copy of the
+  ; same exe. Those clients lose their server on every install/upgrade here.
+  ;
+  ; Narrowing rule: the GUI app is unique by name (`inkscape-mcp-native.exe`), and
+  ; the HTTP backend is identified by the port it owns (11028). A stdio backend
+  ; never binds that port, so it survives.
+  ;
+  ; Why a .ps1 file instead of an inline -Command: an inline pipeline with
+  ; Where-Object / quotes gets mangled by ExecWait argument passing (exit 1, no
+  ; effect), and process .Path is NULL inside the installer's PowerShell context,
+  ; so path-based filtering is not an option here either.
+  InitPluginsDir
+  FileOpen $9 "$PLUGINSDIR\stop-own.ps1" w
+  FileWrite $9 "Get-Process inkscape-mcp-native -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue$\r$\n"
+  FileWrite $9 "Get-NetTCPConnection -LocalPort 11028 -State Listen -ErrorAction SilentlyContinue | ForEach-Object { Stop-Process -Id $$_.OwningProcess -Force -ErrorAction SilentlyContinue }$\r$\n"
+  FileWrite $9 "exit 0$\r$\n"
+  FileClose $9
+  ExecWait 'powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$PLUGINSDIR\stop-own.ps1"' $0
+  DetailPrint "process cleanup exit: $0"
 
-  ; NSIS plugin fallback
-  !if "${INSTALLMODE}" == "currentUser"
-    nsis_tauri_utils::KillProcessCurrentUser "inkscape-mcp-backend.exe"
-    Pop $0
-    nsis_tauri_utils::KillProcessCurrentUser "inkscape-mcp-native.exe"
-    Pop $0
-  !else
-    nsis_tauri_utils::KillProcess "inkscape-mcp-backend.exe"
-    Pop $0
-    nsis_tauri_utils::KillProcess "inkscape-mcp-native.exe"
-    Pop $0
-  !endif
-
-  Sleep 3000
+  ; Give Windows a moment to release file handles and the backend port.
+  Sleep 1500
 !macroend
 
 !macro UninstallPrevious

@@ -192,3 +192,7 @@ cua-reports/
 # it is untracked, not just ignored going forward.
 mcpb/src/
 mcp-server/src/
+
+# editor and agent backup files
+*.bak-*
+*.bak_*

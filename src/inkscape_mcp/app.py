@@ -1195,7 +1195,7 @@ def register_rest_api(mcp: Any, config: Any | None = None) -> None:
         "gemini": ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3.1-pro-preview"],
         "anthropic": ["claude-haiku-4-5-20251001", "claude-sonnet-5", "claude-opus-5-5"],
         "openai": ["gpt-6-luna", "gpt-6-sol"],
-        "deepseek": ["deepseek-flash", "deepseek-v4-pro"],
+        "deepseek": ["deepseek-flash"],
         "openrouter": [
             "openai/gpt-6-luna",
             "deepseek/deepseek-flash",

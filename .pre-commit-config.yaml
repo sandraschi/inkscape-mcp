@@ -14,7 +14,7 @@ repos:
         # FastMCP-decorator-systemic (every @mcp.tool function is "untyped" to
         # mypy) - it could never pass, blocking ALL Python commits. pyright is
         # the fleet five-gate checker and is green on this repo.
-        entry: uv run pyright src/
+        entry: uv run --extra extensions pyright src/
         language: system
         files: \.py$
         pass_filenames: false

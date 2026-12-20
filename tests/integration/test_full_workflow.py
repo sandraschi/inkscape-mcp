@@ -3,7 +3,6 @@ Integration tests for complete Inkscape MCP workflows.
 """
 
 import asyncio
-import tempfile
 import time
 from pathlib import Path
 

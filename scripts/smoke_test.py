@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import asyncio
-import sys
 
 
 async def main() -> int:
     from inkscape_mcp.main import InkscapeMCPServer
     from inkscape_mcp.utils.execution_mode import describe_execution_mode
-    from inkscape_mcp.utils.telemetry import init_metrics, metrics_enabled, render_metrics
+    from inkscape_mcp.utils.telemetry import init_metrics
+    from inkscape_mcp.utils.telemetry import metrics_enabled
+    from inkscape_mcp.utils.telemetry import render_metrics
 
     print("=== inkscape-mcp smoke test ===")
     server = InkscapeMCPServer()
@@ -40,15 +41,17 @@ async def main() -> int:
 
     mode = await describe_execution_mode(cli_wrapper=server.cli_wrapper, config=server.config)
     print(
-        f"Execution mode: {mode.get('label')} ({mode.get('mode')}) "
-        f"cli={mode.get('cli_available')}"
+        f"Execution mode: {mode.get('label')} ({mode.get('mode')}) cli={mode.get('cli_available')}"
     )
 
     for tool_name, args in [
         ("inkscape_system", {"operation": "status"}),
         ("inkscape_system", {"operation": "execution_mode"}),
         ("inkscape_fleet", {"operation": "list_staging"}),
-        ("inkscape_validation", {"operation": "check_viewbox", "input_path": "D:/Temp/missing.svg"}),
+        (
+            "inkscape_validation",
+            {"operation": "check_viewbox", "input_path": "D:/Temp/missing.svg"},
+        ),
     ]:
         result = await server.mcp.call_tool(tool_name, args)
         text = result.content[0].text if result.content else str(result)

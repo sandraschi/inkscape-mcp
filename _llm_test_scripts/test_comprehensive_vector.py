@@ -4,12 +4,12 @@ Comprehensive test script for all Inkscape vector operations.
 Demonstrates the full power of the vibe architect workflow.
 """
 
-import sys
-import os
 import asyncio
+import sys
 import tempfile
+from pathlib import Path
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "src"))
+sys.path.insert(0, str(Path(__file__).parent / "src"))
 
 from inkscape_mcp.tools.vector_operations import inkscape_vector
 
@@ -108,8 +108,8 @@ async def test_all_operations():
 
     # Clean up
     for path in [qr_path, gradient_path, text_path, crest_path, clean_path, laser_path]:
-        if os.path.exists(path):
-            os.unlink(path)
+        if Path(path).exists():
+            Path(path).unlink()
 
 
 if __name__ == "__main__":

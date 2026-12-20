@@ -24,7 +24,6 @@ import _datetime  # noqa: F401
 import _strptime  # noqa: F401
 
 import cachetools  # noqa: F401
-
 from inkscape_mcp.main import main
 
 # Gated behind __name__ == "__main__" so mcpb/verify_pack.py's import-isolation

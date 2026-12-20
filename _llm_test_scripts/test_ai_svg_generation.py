@@ -10,10 +10,12 @@ from pathlib import Path
 # Add src to path
 sys.path.insert(0, str(Path(__file__).parent / "src"))
 
+
 async def test_ai_svg_generation():
     """Test the AI SVG generation functionality."""
     try:
-        from inkscape_mcp.main import InkscapeMCPServer, AGENTIC_TOOLS_AVAILABLE
+        from inkscape_mcp.main import AGENTIC_TOOLS_AVAILABLE
+        from inkscape_mcp.main import InkscapeMCPServer
 
         print(f"Agentic tools available: {AGENTIC_TOOLS_AVAILABLE}")
         print("Testing AI SVG Generation in Inkscape MCP...")
@@ -45,7 +47,7 @@ async def test_ai_svg_generation():
                 async def send(self, message):
                     print(f"Context message: {message}")
 
-            ctx = MockContext()
+            _ctx = MockContext()
 
             # Test parameters
             test_params = {
@@ -54,7 +56,7 @@ async def test_ai_svg_generation():
                 "dimensions": "400x300",
                 "model": "flux-dev",
                 "quality": "draft",
-                "max_iterations": 1
+                "max_iterations": 1,
             }
 
             print(f"Calling generate_svg with params: {test_params}")
@@ -73,8 +75,10 @@ async def test_ai_svg_generation():
     except Exception as e:
         print(f"FAIL: Test failed with error: {e}")
         import traceback
+
         traceback.print_exc()
         return False
+
 
 if __name__ == "__main__":
     success = asyncio.run(test_ai_svg_generation())

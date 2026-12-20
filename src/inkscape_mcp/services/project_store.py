@@ -346,3 +346,86 @@ def revert(project_id: str, rev: int) -> dict[str, Any] | None:
     tmp = src.with_name(f"revert-{uuid.uuid4().hex}.svg")
     shutil.copyfile(src, tmp)
     return add_revision(project_id, tmp, f"Reverted to r{rev}")
+
+
+# --- Editing in the Inkscape GUI -------------------------------------------
+# Revision files never change, so the GUI edits a working copy (edit.svg).
+# edit.json records the revision it came from and its mtime at that moment;
+# "Save Inkscape edits" turns the copy into the next revision.
+
+
+def edit_path(project_id: str) -> Path:
+    return projects_dir() / project_id / "edit.svg"
+
+
+def _edit_meta_path(project_id: str) -> Path:
+    return projects_dir() / project_id / "edit.json"
+
+
+def edit_status(project_id: str) -> dict[str, Any] | None:
+    """The open working copy, or None. ``modified`` = saved since it was opened."""
+    path, meta_path = edit_path(project_id), _edit_meta_path(project_id)
+    if not path.exists() or not meta_path.exists():
+        return None
+    meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    return {
+        "path": str(path),
+        "base_rev": meta["base_rev"],
+        "opened_at": meta["opened_at"],
+        "modified": path.stat().st_mtime_ns != meta["mtime_ns"],
+    }
+
+
+def start_edit(project_id: str) -> dict[str, Any] | None:
+    """Create the working copy from the current revision, or reuse an open one.
+
+    An existing copy is never overwritten: it may hold unsaved-to-depot work.
+    """
+    project = get_project(project_id)
+    if project is None:
+        return None
+    status = edit_status(project_id)
+    if status is not None:
+        return {**status, "reused": True}
+    path = edit_path(project_id)
+    shutil.copyfile(revision_path(project_id, project["current_rev"]), path)
+    meta = {
+        "base_rev": project["current_rev"],
+        "opened_at": _now(),
+        "mtime_ns": path.stat().st_mtime_ns,
+    }
+    _edit_meta_path(project_id).write_text(json.dumps(meta), encoding="utf-8")
+    return {**edit_status(project_id), "reused": False}  # type: ignore[dict-item]
+
+
+def discard_edit(project_id: str) -> bool:
+    existed = edit_path(project_id).exists()
+    edit_path(project_id).unlink(missing_ok=True)
+    _edit_meta_path(project_id).unlink(missing_ok=True)
+    return existed
+
+
+def commit_edit(project_id: str) -> dict[str, Any]:
+    """Store the working copy as the next revision and close it.
+
+    Raises LookupError when no copy is open, ValueError when it is not valid SVG.
+    """
+    status = edit_status(project_id)
+    if status is None:
+        raise LookupError("No Inkscape working copy is open for this project")
+    path = edit_path(project_id)
+    validate_svg(path.read_text(encoding="utf-8", errors="replace"))
+    project = get_project(project_id)
+    assert project is not None
+    diff = document_diff(revision_path(project_id, project["current_rev"]), path)
+    tmp = path.with_name(f"edit-{uuid.uuid4().hex}.svg")
+    shutil.copyfile(path, tmp)
+    updated = add_revision(
+        project_id,
+        tmp,
+        f"Edited in Inkscape (from r{status['base_rev']})",
+        "inkscape",
+        "gui_edit",
+    )
+    discard_edit(project_id)
+    return {"project": updated, "diff": diff, "changed": bool(diff["elements"] or diff["canvas"])}

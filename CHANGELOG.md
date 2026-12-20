@@ -31,6 +31,12 @@
   animated loader, synthwave poster, bar and donut chart (sample data), fictional transit
   map. `build.py --check` fails when a generated SVG is stale or missing from the manifest;
   `tests/unit/test_demo_projects.py` runs it and validates every manifest entry.
+- **Open in Inkscape** (project page): opens the Inkscape app on a working copy
+  (`edit.svg` in the project folder), never on a revision. After saving in Inkscape,
+  "Save Inkscape edits as revision" adds a revision (with the change summary); "Discard"
+  drops the copy. API: `POST /api/depot/projects/{id}/open`, `POST .../edit/commit`,
+  `DELETE .../edit`. `/open` answers only loopback callers whose browser Origin is local,
+  so LAN, Tailscale and other sites cannot start programs on this computer.
 - `tests/integration/test_action_contract.py`: every action name in `src/` must exist in
   `inkscape --action-list`, plus a real boolean union. Skipped without Inkscape; set
   `INKSCAPE_PATH` to test another build (e.g. 1.5alpha).

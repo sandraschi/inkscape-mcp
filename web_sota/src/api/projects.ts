@@ -21,6 +21,17 @@ export interface Project {
   created_at: string;
   updated_at: string;
   revisions?: Revision[];
+  /** Open Inkscape working copy (only on GET /projects/:id; undefined elsewhere). */
+  edit?: EditStatus | null;
+}
+
+export interface EditStatus {
+  path: string;
+  base_rev: number;
+  opened_at: string;
+  /** Saved in Inkscape since it was opened. */
+  modified: boolean;
+  reused?: boolean;
 }
 
 export interface QuickAction {
@@ -75,6 +86,12 @@ export const projectsApi = {
   revert: (id: string, rev: number) =>
     apiPost<Project>(`${base}/${id}/revert`, { rev }),
   quickActions: () => apiGet<QuickAction[]>(`${base}/quick-actions`),
+  /** Opens the Inkscape app on a working copy (same machine as the server only). */
+  openInInkscape: (id: string) =>
+    apiPost<{ success: boolean; edit: EditStatus }>(`${base}/${id}/open`),
+  commitEdit: (id: string) => apiPost<ApplyResult>(`${base}/${id}/edit/commit`),
+  discardEdit: (id: string) =>
+    apiDelete<{ success: boolean; discarded: boolean }>(`${base}/${id}/edit`),
 
   /** Revision files never change, so `rev` + `current_rev` make a stable cache key. */
   svgUrl: (p: Pick<Project, "id" | "current_rev">, rev?: number) =>

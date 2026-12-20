@@ -2,12 +2,15 @@ import {
   ArrowLeft,
   Copy,
   Download,
+  ExternalLink,
   History,
   Loader2,
   Pencil,
   Play,
   RotateCcw,
+  Save,
   Trash2,
+  X,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -74,6 +77,26 @@ export function ProjectDetail() {
       .catch(() => setActions([]));
   }, [load]);
 
+  // Back from the Inkscape window: refresh whether the working copy was saved.
+  useEffect(() => {
+    const onFocus = () => {
+      projectsApi
+        .get(id)
+        .then(setProject)
+        .catch(() => {});
+    };
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, [id]);
+
+  /** Responses other than GET carry no `edit`; keep the status we have. */
+  const updateProject = useCallback((p: Project) => {
+    setProject((prev) => ({
+      ...p,
+      edit: p.edit !== undefined ? p.edit : (prev?.edit ?? null),
+    }));
+  }, []);
+
   const groups = useMemo(() => {
     const g = new Map<string, QuickAction[]>();
     for (const a of actions) g.set(a.group, [...(g.get(a.group) ?? []), a]);
@@ -98,7 +121,7 @@ export function ProjectDetail() {
           setNotice({ kind: "error", text: r.error || "Operation failed" });
           return;
         }
-        setProject(r.project);
+        updateProject(r.project);
         setViewRev(null);
         const what = body.label ?? body.operation;
         const rev = `r${r.project.current_rev}`;
@@ -119,7 +142,7 @@ export function ProjectDetail() {
         setRunning(null);
       }
     },
-    [id],
+    [id, updateProject],
   );
 
   const runAdvanced = useCallback(() => {
@@ -137,7 +160,7 @@ export function ProjectDetail() {
     async (rev: number) => {
       setRunning(`revert-${rev}`);
       try {
-        setProject(await projectsApi.revert(id, rev));
+        updateProject(await projectsApi.revert(id, rev));
         setViewRev(null);
         setNotice({ kind: "ok", text: `Reverted to r${rev}` });
       } catch (e) {
@@ -146,19 +169,78 @@ export function ProjectDetail() {
         setRunning(null);
       }
     },
-    [id],
+    [id, updateProject],
   );
 
   const saveMeta = useCallback(async () => {
     try {
-      setProject({
-        ...(await projectsApi.update(id, { name, description })),
-      });
+      updateProject(await projectsApi.update(id, { name, description }));
       setEditing(false);
     } catch (e) {
       setNotice({ kind: "error", text: (e as Error).message });
     }
-  }, [id, name, description]);
+  }, [id, name, description, updateProject]);
+
+  const openInInkscape = useCallback(async () => {
+    setRunning("open");
+    setNotice(null);
+    try {
+      const { edit } = await projectsApi.openInInkscape(id);
+      setProject((prev) => (prev ? { ...prev, edit } : prev));
+      setNotice({
+        kind: "ok",
+        text: edit.reused
+          ? "Inkscape opened on your existing working copy."
+          : `Inkscape opened on a working copy of r${edit.base_rev}. Save there (Ctrl+S), then come back to store it as a revision.`,
+      });
+    } catch (e) {
+      setNotice({ kind: "error", text: (e as Error).message });
+    } finally {
+      setRunning(null);
+    }
+  }, [id]);
+
+  const commitEdit = useCallback(async () => {
+    setRunning("commit");
+    setNotice(null);
+    try {
+      const r = await projectsApi.commitEdit(id);
+      setProject({ ...r.project, edit: null });
+      setViewRev(null);
+      const rev = `r${r.project.current_rev}`;
+      setNotice(
+        r.changed
+          ? {
+              kind: "ok",
+              text: `Inkscape edits saved as ${rev}. ${describeDiff(r.diff)}`,
+            }
+          : {
+              kind: "warn",
+              text: `Inkscape edits saved as ${rev}; no element count or canvas size changed. Style or path data may still differ.`,
+            },
+      );
+    } catch (e) {
+      setNotice({ kind: "error", text: (e as Error).message });
+    } finally {
+      setRunning(null);
+    }
+  }, [id]);
+
+  const discardEdit = useCallback(async () => {
+    if (
+      !window.confirm(
+        "Discard the Inkscape working copy? Edits saved there are lost; revisions are not touched. Close the Inkscape window first.",
+      )
+    )
+      return;
+    try {
+      await projectsApi.discardEdit(id);
+      setProject((prev) => (prev ? { ...prev, edit: null } : prev));
+      setNotice({ kind: "ok", text: "Working copy discarded." });
+    } catch (e) {
+      setNotice({ kind: "error", text: (e as Error).message });
+    }
+  }, [id]);
 
   const duplicate = useCallback(async () => {
     try {
@@ -260,6 +342,20 @@ export function ProjectDetail() {
         <div className="flex flex-wrap gap-2">
           <Button
             size="sm"
+            onClick={openInInkscape}
+            disabled={busy}
+            title="Open a working copy in the Inkscape app on this computer"
+            className="bg-blue-600 text-white hover:bg-blue-500"
+          >
+            {running === "open" ? (
+              <Loader2 className="mr-1 h-3 w-3 animate-spin" />
+            ) : (
+              <ExternalLink className="mr-1 h-3 w-3" />
+            )}
+            Open in Inkscape
+          </Button>
+          <Button
+            size="sm"
             variant="outline"
             onClick={() => setEditing(true)}
             className="border-slate-800 text-slate-300"
@@ -302,6 +398,53 @@ export function ProjectDetail() {
           className={`rounded-lg border px-4 py-2 text-sm ${noticeClass[notice.kind]}`}
         >
           {notice.text}
+        </div>
+      )}
+
+      {project.edit && (
+        <div
+          data-testid="inkscape-edit"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-blue-900 bg-blue-950/30 px-4 py-2 text-sm text-blue-200"
+        >
+          <div className="space-y-0.5">
+            <p>
+              Inkscape working copy of r{project.edit.base_rev} is open.{" "}
+              {project.edit.modified
+                ? "It has been saved in Inkscape since it was opened."
+                : "Not saved in Inkscape yet: save there (Ctrl+S) first."}
+            </p>
+            {project.edit.base_rev !== project.current_rev && (
+              <p className="text-amber-300">
+                The project moved on to r{project.current_rev} since then.
+                Storing the copy makes it current; r{project.current_rev} stays
+                in history.
+              </p>
+            )}
+          </div>
+          <div className="flex gap-2">
+            <Button
+              size="sm"
+              onClick={commitEdit}
+              disabled={busy || !project.edit.modified}
+              className="bg-blue-600 text-white hover:bg-blue-500"
+            >
+              {running === "commit" ? (
+                <Loader2 className="mr-1 h-3 w-3 animate-spin" />
+              ) : (
+                <Save className="mr-1 h-3 w-3" />
+              )}
+              Save Inkscape edits as revision
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={discardEdit}
+              disabled={busy}
+              className="border-slate-700 text-slate-300"
+            >
+              <X className="mr-1 h-3 w-3" /> Discard
+            </Button>
+          </div>
         </div>
       )}
 

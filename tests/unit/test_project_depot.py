@@ -12,6 +12,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from inkscape_mcp.services import depot_store
+from inkscape_mcp.services import project_routes
 from inkscape_mcp.services import project_store
 from inkscape_mcp.services.depot_routes import register_depot_routes
 
@@ -182,3 +183,106 @@ def test_diff_ignores_inkscape_export_noise(tmp_path):
         encoding="utf-8",
     )
     assert project_store.document_diff(before, after) == {"elements": {}, "canvas": {}}
+
+
+# --- Open in Inkscape --------------------------------------------------------
+
+
+@pytest.fixture
+def launched(monkeypatch, tmp_path) -> list[tuple[str, Path]]:
+    """Fake Inkscape: records launches instead of opening a window."""
+    exe = tmp_path / "inkscape.exe"
+    exe.write_text("", encoding="utf-8")
+    seen: list[tuple[str, Path]] = []
+    monkeypatch.setattr(project_routes, "_inkscape_executable", lambda: str(exe))
+    monkeypatch.setattr(project_routes, "_launch_inkscape", lambda e, p: seen.append((e, p)))
+    return seen
+
+
+def _local(client) -> TestClient:
+    return TestClient(client.app, client=("127.0.0.1", 50000))
+
+
+def test_open_refuses_remote_callers(client, launched):
+    p = _create(client)
+    r = client.post(f"/api/depot/projects/{p['id']}/open")  # TestClient host is "testclient"
+    assert r.status_code == 403
+    assert not launched and project_store.edit_status(p["id"]) is None
+
+
+@pytest.mark.parametrize(
+    ("origin", "allowed"),
+    [
+        (None, True),
+        ("http://127.0.0.1:11029", True),
+        ("http://localhost:11029", True),
+        ("http://tauri.localhost", True),
+        ("http://goliath:11029", False),  # LAN / Tailscale device via the vite proxy
+        ("https://evil.example", False),  # another website posting to localhost
+    ],
+)
+def test_open_checks_the_browser_origin(client, launched, origin, allowed):
+    p = _create(client)
+    headers = {"Origin": origin} if origin else {}
+    r = _local(client).post(f"/api/depot/projects/{p['id']}/open", headers=headers)
+    assert (r.status_code == 200) is allowed, r.text
+    assert bool(launched) is allowed
+
+
+def test_open_reports_missing_inkscape(client, monkeypatch):
+    monkeypatch.setattr(project_routes, "_inkscape_executable", lambda: None)
+    p = _create(client)
+    r = _local(client).post(f"/api/depot/projects/{p['id']}/open")
+    assert r.status_code == 503 and "INKSCAPE_PATH" in r.json()["detail"]
+
+
+def test_open_launches_on_a_working_copy_not_the_revision(client, launched):
+    local = _local(client)
+    p = _create(client)
+    r = local.post(f"/api/depot/projects/{p['id']}/open").json()
+    edit = Path(r["edit"]["path"])
+    assert launched == [(launched[0][0], edit)]
+    assert edit.name == "edit.svg" and edit != project_store.revision_path(p["id"], 1)
+    assert r["edit"]["base_rev"] == 1 and r["edit"]["reused"] is False
+    status = client.get(f"/api/depot/projects/{p['id']}").json()["edit"]
+    assert status["modified"] is False
+
+    # Reopening keeps the user's in-progress copy instead of overwriting it.
+    edit.write_text(SVG.replace("<rect", '<circle r="2"/><rect'), encoding="utf-8")
+    again = local.post(f"/api/depot/projects/{p['id']}/open").json()["edit"]
+    assert again["reused"] is True and "circle" in edit.read_text(encoding="utf-8")
+    assert client.get(f"/api/depot/projects/{p['id']}").json()["edit"]["modified"] is True
+
+
+def test_commit_edit_adds_a_revision_and_closes_the_copy(client, launched):  # noqa: ARG001
+    p = _create(client)
+    edit = Path(_local(client).post(f"/api/depot/projects/{p['id']}/open").json()["edit"]["path"])
+    edit.write_text(SVG.replace("<rect", '<circle r="2"/><rect'), encoding="utf-8")
+    r = client.post(f"/api/depot/projects/{p['id']}/edit/commit").json()
+    assert r["success"] and r["changed"] and r["diff"]["elements"] == {"circle": 1}
+    project = r["project"]
+    assert project["current_rev"] == 2
+    labels = {r["rev"]: r["label"] for r in project["revisions"]}
+    assert labels[2] == "Edited in Inkscape (from r1)"
+    assert "circle" in project_store.revision_path(p["id"], 2).read_text(encoding="utf-8")
+    assert "circle" not in project_store.revision_path(p["id"], 1).read_text(encoding="utf-8")
+    assert not edit.exists() and project_store.edit_status(p["id"]) is None
+    assert client.post(f"/api/depot/projects/{p['id']}/edit/commit").status_code == 404
+
+
+def test_commit_edit_rejects_invalid_svg_and_keeps_the_copy(client, launched):  # noqa: ARG001
+    p = _create(client)
+    edit = Path(_local(client).post(f"/api/depot/projects/{p['id']}/open").json()["edit"]["path"])
+    edit.write_text("<svg", encoding="utf-8")
+    r = client.post(f"/api/depot/projects/{p['id']}/edit/commit")
+    assert r.status_code == 422
+    assert edit.exists() and client.get(f"/api/depot/projects/{p['id']}").json()["current_rev"] == 1
+
+
+def test_discard_edit(client, launched):  # noqa: ARG001
+    p = _create(client)
+    _local(client).post(f"/api/depot/projects/{p['id']}/open")
+    r = client.delete(f"/api/depot/projects/{p['id']}/edit").json()
+    assert r == {"success": True, "discarded": True}
+    assert project_store.edit_status(p["id"]) is None
+    assert client.get(f"/api/depot/projects/{p['id']}").json()["current_rev"] == 1

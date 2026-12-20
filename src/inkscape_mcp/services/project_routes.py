@@ -8,11 +8,16 @@ project's current SVG and stores the output as the next revision.
 from __future__ import annotations
 
 import logging
+import subprocess
+import sys
 import uuid
+from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 from fastapi import APIRouter
 from fastapi import HTTPException
+from fastapi import Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
@@ -86,6 +91,47 @@ def _require(project_id: str) -> dict[str, Any]:
     return project
 
 
+_LOOPBACK = {"127.0.0.1", "::1", "localhost"}
+
+
+def _is_local(request: Request) -> bool:
+    """True when both the TCP peer and the browser page are on this machine.
+
+    The vite dev proxy makes every request arrive from 127.0.0.1, also for a
+    device using the webapp over the LAN or Tailscale; the browser's Origin
+    header passes through the proxy unchanged and tells them apart (it also
+    stops another website from posting here). No Origin = non-browser client.
+    """
+    if request.client is None or request.client.host not in _LOOPBACK:
+        return False
+    origin = request.headers.get("origin")
+    if origin is None:
+        return True
+    host = (urlsplit(origin).hostname or "").lower()
+    return host in _LOOPBACK or host.endswith(".localhost")  # tauri.localhost
+
+
+def _inkscape_executable() -> str | None:
+    from ..config import InkscapeConfig  # noqa: PLC0415 - avoid config import at module load
+
+    exe = InkscapeConfig.load_default().inkscape_executable
+    return exe if exe and Path(exe).exists() else None
+
+
+def _launch_inkscape(exe: str, svg: Path) -> None:
+    """Open the Inkscape GUI on ``svg`` and return at once (the window outlives the request)."""
+    kwargs: dict[str, Any] = {
+        "stdin": subprocess.DEVNULL,
+        "stdout": subprocess.DEVNULL,
+        "stderr": subprocess.DEVNULL,
+    }
+    if sys.platform == "win32":
+        kwargs["creationflags"] = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
+    else:
+        kwargs["start_new_session"] = True
+    subprocess.Popen([exe, str(svg)], **kwargs)  # noqa: S603 - fixed exe, depot path
+
+
 def register_project_routes(router: APIRouter, call_tool: CallTool) -> None:
     project_store.init_projects()
 
@@ -106,7 +152,44 @@ def register_project_routes(router: APIRouter, call_tool: CallTool) -> None:
 
     @router.get("/depot/projects/{project_id}")
     async def get_project(project_id: str) -> dict[str, Any]:
-        return _require(project_id)
+        return {**_require(project_id), "edit": project_store.edit_status(project_id)}
+
+    @router.post("/depot/projects/{project_id}/open")
+    async def open_in_inkscape(project_id: str, request: Request) -> dict[str, Any]:
+        # Starts a desktop app on the machine running this server: same machine only.
+        if not _is_local(request):
+            raise HTTPException(
+                status_code=403, detail="Open in Inkscape works only from this computer"
+            )
+        _require(project_id)
+        exe = _inkscape_executable()
+        if exe is None:
+            raise HTTPException(
+                status_code=503, detail="Inkscape not found: install it or set INKSCAPE_PATH"
+            )
+        edit = project_store.start_edit(project_id)
+        assert edit is not None
+        try:
+            _launch_inkscape(exe, Path(edit["path"]))
+        except OSError as e:
+            raise HTTPException(status_code=500, detail=f"Could not start Inkscape: {e}") from e
+        return {"success": True, "edit": edit}
+
+    @router.post("/depot/projects/{project_id}/edit/commit")
+    async def commit_edit(project_id: str) -> dict[str, Any]:
+        _require(project_id)
+        try:
+            result = project_store.commit_edit(project_id)
+        except LookupError as e:
+            raise HTTPException(status_code=404, detail=str(e)) from e
+        except ValueError as e:
+            raise HTTPException(status_code=422, detail=f"Edited file is not SVG: {e}") from e
+        return {"success": True, **result}
+
+    @router.delete("/depot/projects/{project_id}/edit")
+    async def discard_edit(project_id: str) -> dict[str, bool]:
+        _require(project_id)
+        return {"success": True, "discarded": project_store.discard_edit(project_id)}
 
     @router.patch("/depot/projects/{project_id}")
     async def update_project(project_id: str, body: ProjectUpdate) -> dict[str, Any]:

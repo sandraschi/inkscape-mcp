@@ -1070,29 +1070,27 @@ async def _path_clean(
 ) -> dict[str, Any]:
     """Clean SVG by removing unnecessary elements."""
     try:
-        actions = [
-            "file-vacuum-defs",
-            "file-cleanup",
-            f"export-filename:{output_path}",
-            "export-do",
-        ]
+        # Inkscape 1.4 has no vacuum action; --vacuum-defs is the CLI option.
+        actions = [f"export-filename:{output_path}", "export-do"]
+        started = time.time()
 
         await cli_wrapper._execute_actions(
             input_path=input_path,
             actions=actions,
             output_path=output_path,
             timeout=config.process_timeout,
+            extra_args=["--vacuum-defs"],
         )
 
         return VectorOperationResult(
             success=True,
             operation="path_clean",
-            message=f"Cleaned SVG {input_path}",
+            message=f"Cleaned SVG {input_path} (unused defs removed)",
             data={
                 "input_path": input_path,
                 "output_path": output_path,
             },
-            execution_time_ms=(time.time() - time.time()) * 1000,
+            execution_time_ms=(time.time() - started) * 1000,
         ).model_dump()
 
     except Exception as e:
@@ -1210,10 +1208,10 @@ async def _apply_boolean(
 
         # Map operation types to Inkscape actions
         operation_map = {
-            "union": "selection-union",
-            "difference": "selection-difference",
-            "intersection": "selection-intersection",
-            "exclusion": "selection-exclusion",
+            "union": "path-union",
+            "difference": "path-difference",
+            "intersection": "path-intersection",
+            "exclusion": "path-exclusion",
         }
 
         if boolean_type not in operation_map:
@@ -2422,45 +2420,33 @@ async def _path_inset_outset(
     output_path: str,
     direction: str,
     amount: float,
-    cli_wrapper: Any,
-    config: Any,
+    _cli_wrapper: Any,
+    _config: Any,
 ) -> dict[str, Any]:
-    """Inset or outset selected paths."""
-    try:
-        action = "selection-inset" if direction == "inset" else "selection-outset"
-        actions = [
-            "select-all",
-            f"{action}:{amount}",
-            f"export-filename:{output_path}",
-            "export-do",
-        ]
-        await cli_wrapper._execute_actions(
-            input_path=input_path,
-            actions=actions,
-            output_path=output_path,
-            timeout=config.process_timeout,
-        )
-        return VectorOperationResult(
-            success=True,
-            operation="path_inset_outset",
-            message=f"Applied {direction} ({amount}px) to {input_path}",
-            data={
-                "input_path": input_path,
-                "output_path": output_path,
-                "direction": direction,
-                "amount": amount,
-            },
-            execution_time_ms=0,
-        ).model_dump()
-    except Exception as e:
-        return VectorOperationResult(
-            success=False,
-            operation="path_inset_outset",
-            message=f"Path inset/outset failed: {e}",
-            data={},
-            execution_time_ms=0,
-            error=str(e),
-        ).model_dump()
+    """Inset or outset selected paths.
+
+    Not implemented: Inkscape 1.4 exposes no headless inset/outset action
+    (selection-inset, path-inset and path-offset are all absent from
+    --action-list). The old code sent a non-existent action and reported
+    success on an unchanged copy (audit 2026-12-12 sec 2).
+    """
+    return VectorOperationResult(
+        success=False,
+        operation="path_inset_outset",
+        message=(
+            f"not_implemented: path {direction} has no headless Inkscape 1.4 action. "
+            "Nothing was written."
+        ),
+        data={
+            "input_path": input_path,
+            "output_path": output_path,
+            "direction": direction,
+            "amount": amount,
+            "status": "not_implemented",
+        },
+        execution_time_ms=0,
+        error="not_implemented",
+    ).model_dump()
 
 
 async def _path_combine(
@@ -2570,19 +2556,15 @@ async def _optimize_svg(
     cli_wrapper: Any,
     config: Any,
 ) -> dict[str, Any]:
-    """Optimize SVG by vacuuming unused defs and cleaning up."""
+    """Optimize SVG by vacuuming unused defs (--vacuum-defs, no action exists)."""
     try:
-        actions = [
-            "file-vacuum-defs",
-            "file-cleanup",
-            f"export-filename:{output_path}",
-            "export-do",
-        ]
+        actions = [f"export-filename:{output_path}", "export-do"]
         await cli_wrapper._execute_actions(
             input_path=input_path,
             actions=actions,
             output_path=output_path,
             timeout=config.process_timeout,
+            extra_args=["--vacuum-defs"],
         )
         return VectorOperationResult(
             success=True,
@@ -2608,15 +2590,12 @@ async def _scour_svg(
     cli_wrapper: Any,
     config: Any,
 ) -> dict[str, Any]:
-    """Aggressive SVG cleanup: vacuum defs, strip IDs, remove metadata."""
+    """Aggressive SVG cleanup: vacuum defs, unlink clones, export plain SVG."""
     try:
         actions = [
-            "file-vacuum-defs",
-            "file-cleanup",
             "select-all",
-            "selection-unlink-recursive",
+            "clone-unlink-recursively",
             f"export-filename:{output_path}",
-            "export-type:SVG",
             "export-plain-svg",
             "export-do",
         ]
@@ -2625,6 +2604,7 @@ async def _scour_svg(
             actions=actions,
             output_path=output_path,
             timeout=config.process_timeout,
+            extra_args=["--vacuum-defs"],
         )
         return VectorOperationResult(
             success=True,

@@ -1,4 +1,28 @@
 
+## [Unreleased] - 2026-12-20 (audit 2026-12-12 sec 2: tools that reported success and did nothing)
+
+### Fixed
+- **Boolean ops used non-existent actions** (`selection-union` etc.). Now `path-union`,
+  `path-difference`, `path-intersection`, `path-exclusion` (Inkscape 1.4.4 `--action-list`).
+- **`_apply_boolean` passed its chain as a string**, which `_execute_actions` joined per
+  character (`s;e;l;e;c;t;...`). `_execute_actions` now accepts a joined string as-is.
+- **`path_clean`, `optimize_svg`, `scour_svg` used non-existent `file-vacuum-defs` /
+  `file-cleanup` / `selection-unlink-recursive`.** Now the `--vacuum-defs` CLI option and
+  `clone-unlink-recursively`. `path_clean` reports a real execution time.
+- **`path_inset_outset` returns `not_implemented`**: Inkscape 1.4 has no headless
+  inset/outset action. It used to return success on an unchanged copy.
+- **`cli_wrapper` fails on exit-0 errors**: stderr `could not find action for` and
+  `InkFileExportCmd::do_export:` now raise `InkscapeExecutionError`.
+- **No second end-of-run export**: the export filename goes into the action chain only. The
+  extra `--export-filename` CLI option made every action run print a do_export error.
+- `query_object` bbox used the non-existent `--query-bbox`; now x/y/width/height.
+- Removed `execute_verbs` (`--verb` was removed in Inkscape 1.2; no callers).
+
+### Added
+- `tests/integration/test_action_contract.py`: every action name in `src/` must exist in
+  `inkscape --action-list`, plus a real boolean union. Skipped without Inkscape; set
+  `INKSCAPE_PATH` to test another build (e.g. 1.5alpha).
+
 ## [2.7.1] - 2026-10-09 (assfix: issue #8 + fleet compliance)
 
 ### Fixed (issue #8 — Windows non-ASCII install paths)

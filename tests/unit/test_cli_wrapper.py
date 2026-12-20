@@ -148,7 +148,11 @@ class TestInkscapeCliWrapper:
 
     @pytest.mark.asyncio
     async def test_execute_actions_with_export(self, mock_cli_wrapper):
-        """Test actions execution appends export-do when output_path is given."""
+        """output_path puts export-filename and export-do into the chain itself.
+
+        Actions run before the --export-filename CLI option is applied, and adding
+        that option on top makes Inkscape 1.4.4 run a second, failing export.
+        """
         mock_cli_wrapper._execute_command = AsyncMock(return_value="")
 
         await mock_cli_wrapper.execute_actions(
@@ -158,8 +162,51 @@ class TestInkscapeCliWrapper:
         )
 
         cmd_args = mock_cli_wrapper._execute_command.call_args.args[0]
-        assert any("--export-filename=" in arg for arg in cmd_args)
-        assert any(arg.endswith(";export-do") for arg in cmd_args)
+        actions_arg = next(arg for arg in cmd_args if arg.startswith("--actions="))
+        assert ";export-filename:" in actions_arg
+        assert actions_arg.endswith(";export-do")
+        assert not any(arg.startswith("--export-filename=") for arg in cmd_args)
+
+    @pytest.mark.asyncio
+    async def test_execute_actions_accepts_joined_string(self, mock_cli_wrapper):
+        """A ";"-joined string chain is used as-is, not split into characters."""
+        mock_cli_wrapper._execute_command = AsyncMock(return_value="")
+
+        await mock_cli_wrapper._execute_actions(
+            input_path="test.svg", actions="select-all;path-union", output_path="out.svg"
+        )
+
+        cmd_args = mock_cli_wrapper._execute_command.call_args.args[0]
+        actions_arg = next(arg for arg in cmd_args if arg.startswith("--actions="))
+        assert actions_arg.startswith("--actions=select-all;path-union;")
+
+    @pytest.mark.asyncio
+    async def test_execute_actions_extra_args_before_input(self, mock_cli_wrapper):
+        """CLI-only options such as --vacuum-defs are passed through."""
+        mock_cli_wrapper._execute_command = AsyncMock(return_value="")
+
+        await mock_cli_wrapper._execute_actions(
+            input_path="test.svg", actions=["export-do"], extra_args=["--vacuum-defs"]
+        )
+
+        cmd_args = mock_cli_wrapper._execute_command.call_args.args[0]
+        assert "--vacuum-defs" in cmd_args
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        "stderr",
+        [
+            b"InkscapeApplication::parse_actions: could not find action for: selection-union",
+            b"InkFileExportCmd::do_export: No export type specified.",
+        ],
+    )
+    async def test_execute_command_exit0_fatal_stderr_raises(self, mock_cli_wrapper, stderr):
+        """Inkscape exits 0 on these; they must not be reported as success."""
+        fake_process = _FakeProcess(returncode=0, stdout=b"", stderr=stderr)
+
+        with patch("asyncio.create_subprocess_exec", AsyncMock(return_value=fake_process)):
+            with pytest.raises(InkscapeExecutionError, match="despite exit code 0"):
+                await mock_cli_wrapper._execute_command(["--batch-process"], timeout=5)
 
     @pytest.mark.asyncio
     async def test_export_file_success(self, mock_cli_wrapper, temp_file):
@@ -204,7 +251,10 @@ class TestInkscapeCliWrapper:
         cmd_args = mock_cli_wrapper._execute_command.call_args.args[0]
         assert "--query-id" in cmd_args
         assert "rect1" in cmd_args
-        assert "--query-bbox" in cmd_args
+        # Inkscape has no --query-bbox; bbox is the four geometry queries.
+        assert "--query-bbox" not in cmd_args
+        for flag in ("--query-x", "--query-y", "--query-width", "--query-height"):
+            assert flag in cmd_args
 
     @pytest.mark.asyncio
     async def test_query_object_width_query_type(self, mock_cli_wrapper):

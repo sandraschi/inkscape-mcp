@@ -12,6 +12,13 @@ from pathlib import Path
 
 _app_id_tag_counter = itertools.count()
 
+# stderr lines that mean the requested work did not happen, although Inkscape
+# still exits 0 (verified on 1.4.4).
+_FATAL_STDERR_MARKERS = (
+    "could not find action for",  # InkscapeApplication::parse_actions
+    "InkFileExportCmd::do_export:",  # unknown/missing export type, export refused
+)
+
 logger = logging.getLogger(__name__)
 
 
@@ -143,7 +150,8 @@ class InkscapeCliWrapper:
 
         # Add specific query type
         if query_type == "bbox":
-            cmd_args.append("--query-bbox")
+            # Inkscape has no --query-bbox; a bbox is x, y, width, height.
+            cmd_args.extend(["--query-x", "--query-y", "--query-width", "--query-height"])
         elif query_type == "x":
             cmd_args.append("--query-x")
         elif query_type == "y":
@@ -161,62 +169,23 @@ class InkscapeCliWrapper:
 
         return await self._execute_command(cmd_args, timeout)
 
-    async def execute_verbs(
-        self,
-        input_path: str,
-        verbs: list[str],
-        output_path: str | None = None,
-        timeout: int | None = None,
-    ) -> str:
-        """
-        Execute Inkscape verbs (actions) on an SVG file.
-
-        Args:
-            input_path: Input SVG file path
-            verbs: List of Inkscape verb IDs to execute
-            output_path: Optional output path (will overwrite input if None)
-            timeout: Operation timeout in seconds
-
-        Returns:
-            str: Inkscape output
-
-        Raises:
-            InkscapeExecutionError: If execution fails
-            InkscapeTimeoutError: If operation times out
-        """
-        timeout = timeout or self.config.process_timeout
-
-        # Build command arguments with HEADLESS MODE (prevents GUI flashes)
-        cmd_args = [self.config.inkscape_executable, "--batch-process"]
-
-        # Add verbs
-        for verb in verbs:
-            cmd_args.extend(["--verb", verb])
-
-        # Add output if specified
-        if output_path:
-            cmd_args.extend(["--export-filename", output_path])
-
-        # Add input file
-        cmd_args.append(input_path)
-
-        return await self._execute_command(cmd_args, timeout)
-
     async def _execute_actions(
         self,
         input_path: str,
-        actions: list[str],
+        actions: list[str] | str,
         output_path: str | None = None,
         timeout: int | None = None,
+        extra_args: list[str] | None = None,
     ) -> str:
         """
         Execute Inkscape actions using the --actions flag.
 
         Args:
             input_path: Input SVG file path
-            actions: List of Inkscape action IDs to execute
+            actions: Inkscape action IDs, as a list or an already ";"-joined string
             output_path: Optional output path
             timeout: Operation timeout in seconds
+            extra_args: CLI options with no action equivalent (e.g. --vacuum-defs)
 
         Returns:
             str: Inkscape output
@@ -231,26 +200,29 @@ class InkscapeCliWrapper:
 
         # Use --batch-process for headless operation (prevents GUI flashes)
         cmd_args.append("--batch-process")
+        cmd_args.extend(extra_args or [])
 
-        # Construct the actions string
-        actions_str = ";".join(actions)
+        # A plain string is an already-joined chain. Joining it again would
+        # put ";" between every character.
+        actions_str = actions if isinstance(actions, str) else ";".join(actions)
 
         # Add input file
         cmd_args.append(str(Path(input_path).resolve()))
 
-        # Add the actions flag
-        cmd_args.append(f"--actions={actions_str}")
-
-        # If an output path is specified, add an export action to the chain
         if output_path:
-            # Ensure an export action is part of the chain if output_path is given.
-            # Must be appended to the --actions value (cmd_args[-1]), not to
-            # --export-filename, or Inkscape treats ";export-do" as part of the
-            # export file type and refuses to export (InkFileExportCmd::do_export:
-            # Unknown export type).
+            # Actions run before the --export-filename option is applied, so the
+            # chain itself must set the filename ahead of export-do, or Inkscape
+            # refuses with "InkFileExportCmd::do_export: No export type specified".
+            resolved_out = str(Path(output_path).resolve())
+            if "export-filename:" not in actions_str:
+                actions_str += f";export-filename:{resolved_out}"
             if "export-do" not in actions_str:
-                cmd_args[-1] += ";export-do"
-            cmd_args.append(f"--export-filename={str(Path(output_path).resolve())}")
+                actions_str += ";export-do"
+
+        # No --export-filename CLI option on top: with an export already in the
+        # chain it triggers a second end-of-run export that fails with
+        # "do_export: No export type specified" (verified on 1.4.4).
+        cmd_args.append(f"--actions={actions_str}")
 
         return await self._execute_command(cmd_args, timeout)
 
@@ -350,6 +322,19 @@ class InkscapeCliWrapper:
                 if err_text.strip():
                     error_msg += f"\nstderr: {err_text}"
                 raise InkscapeExecutionError(error_msg)
+
+            # Inkscape exits 0 when it skips an unknown action or refuses an
+            # export, so the exit code alone reports success for a no-op run
+            # (audit 2026-12-12 sec 2). These stderr markers are hard failures.
+            fatal = [
+                line.strip()
+                for line in err_text.splitlines()
+                if any(marker in line for marker in _FATAL_STDERR_MARKERS)
+            ]
+            if fatal:
+                raise InkscapeExecutionError(
+                    "Inkscape reported an error despite exit code 0: " + "; ".join(fatal)
+                )
 
             if err_text.strip():
                 # Benign diagnostics on success: visible in logs, kept out

@@ -4,11 +4,11 @@ Test script to generate the Polish royal crest using the new construct_svg opera
 """
 
 import asyncio
-import os
 import sys
 import tempfile
+from pathlib import Path
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "src"))
+sys.path.insert(0, str(Path(__file__).parent / "src"))
 
 from inkscape_mcp.tools.vector_operations import inkscape_vector
 
@@ -37,7 +37,7 @@ async def test_polish_crest():
             print(f"SUCCESS: Successfully created Polish crest at: {output_path}")
 
             # Read and show a bit of the content
-            with open(output_path, encoding="utf-8") as f:
+            with Path(output_path).open(encoding="utf-8") as f:
                 content = f.read()
                 print(f"Generated SVG ({len(content)} characters):")
                 print(content[:500] + "..." if len(content) > 500 else content)
@@ -49,8 +49,8 @@ async def test_polish_crest():
 
     finally:
         # Clean up
-        if os.path.exists(output_path):
-            os.unlink(output_path)
+        if Path(output_path).exists():
+            Path(output_path).unlink()
 
 
 if __name__ == "__main__":

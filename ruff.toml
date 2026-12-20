@@ -18,6 +18,16 @@ select = [
 ]
 ignore = ["E501"]
 
+# Vendored copies of mcp-central-docs/templates/tauri-native/scripts/*: they are
+# replaced wholesale from the template, never edited here, so they keep the
+# template's style instead of this repo's stricter rule set.
+[lint.per-file-ignores]
+"scripts/cua-smoke.py" = ["PTH", "N", "ARG", "C4", "I", "W"]
+"scripts/cua-webapp-test.py" = ["PTH", "N", "ARG", "C4", "I", "W"]
+
+[format]
+exclude = ["scripts/cua-smoke.py", "scripts/cua-webapp-test.py", ".cursor/**"]
+
 [lint.flake8-bugbear]
 extend-immutable-calls = ["fastmcp.FastMCP"]
 

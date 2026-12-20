@@ -77,6 +77,12 @@ class AssetUpdate(BaseModel):
 def register_depot_routes(router: APIRouter, call_tool: CallTool) -> None:
     depot_store.init_db()
 
+    # Projects (SVG documents with revision history) live in their own module;
+    # imported here because project_routes imports helpers from this one.
+    from .project_routes import register_project_routes
+
+    register_project_routes(router, call_tool)
+
     @router.get("/depot/workflows")
     async def list_workflows() -> list[dict[str, Any]]:
         return depot_store.list_workflows()

@@ -1,0 +1,39 @@
+{
+  "projects": [
+    {
+      "slug": "logo-badge",
+      "file": "logo_badge.svg",
+      "name": "Logo badge",
+      "description": "Circular badge with gradient fill and text. Try object_to_path, then union.",
+      "tags": ["logo", "gradient", "text"]
+    },
+    {
+      "slug": "layered-illustration",
+      "file": "layered_illustration.svg",
+      "name": "Layered illustration",
+      "description": "Night landscape on separate Inkscape layers with a sky gradient.",
+      "tags": ["illustration", "layers", "gradient"]
+    },
+    {
+      "slug": "laser-cut-template",
+      "file": "laser_cut_template.svg",
+      "name": "Laser cut template",
+      "description": "Cut, score and engrave lines by stroke colour. Export to DXF for the cutter.",
+      "tags": ["laser", "fabrication", "dxf"]
+    },
+    {
+      "slug": "technical-diagram",
+      "file": "technical_diagram.svg",
+      "name": "Technical diagram",
+      "description": "Boxes, connectors and arrow markers for a system diagram.",
+      "tags": ["diagram", "markers"]
+    },
+    {
+      "slug": "ui-icons",
+      "file": "ui_icons.svg",
+      "name": "UI icon set",
+      "description": "Simple icon shapes for testing path operations: combine, break apart, simplify.",
+      "tags": ["icons", "paths"]
+    }
+  ]
+}

@@ -19,6 +19,12 @@
 - Removed `execute_verbs` (`--verb` was removed in Inkscape 1.2; no callers).
 
 ### Added
+- **Projects depot** (webapp `/projects`, API `/api/depot/projects`): SVG documents with a
+  non-destructive revision history. Create blank or import an SVG, run 7 whole-document
+  operations (or any tool via the advanced form) as new revisions, see what changed
+  (element counts, canvas size), view or revert any revision, duplicate, download, delete.
+  List page has search, filter (mine / demos / tag), sort, pagination, grid/list toggle.
+  5 demo projects ship in `inkscape_mcp/demo_projects` and are seeded by slug.
 - `tests/integration/test_action_contract.py`: every action name in `src/` must exist in
   `inkscape --action-list`, plus a real boolean union. Skipped without Inkscape; set
   `INKSCAPE_PATH` to test another build (e.g. 1.5alpha).

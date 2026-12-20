@@ -7,6 +7,7 @@ import {
   CircleHelp,
   Code2,
   FlaskConical,
+  FolderOpen,
   Grid3X3,
   Layers,
   LayoutDashboard,
@@ -35,6 +36,7 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
     { href: "/actions", label: "Vector Actions", icon: Zap },
     { href: "/animation", label: "Animation", icon: Sparkles },
     { href: "/layers", label: "Layers", icon: Layers },
+    { href: "/projects", label: "Projects", icon: FolderOpen },
     { href: "/depot", label: "Depot", icon: Archive },
     { href: "/logs", label: "Logs", icon: ScrollText },
     { href: "/chat", label: "Chat", icon: Bot },
@@ -78,7 +80,10 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
 
       <nav className="flex-1 space-y-1 p-2">
         {navItems.map((item) => {
-          const isActive = location.pathname === item.href;
+          const isActive =
+            location.pathname === item.href ||
+            (item.href !== "/" &&
+              location.pathname.startsWith(`${item.href}/`));
           return (
             <Link
               key={item.href}

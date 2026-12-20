@@ -18,6 +18,8 @@ import { Depot } from "@/pages/depot";
 import { Help } from "@/pages/help";
 import { LayerManager } from "@/pages/layers";
 import Logs from "@/pages/logs";
+import { ProjectDetail } from "@/pages/project-detail";
+import { Projects } from "@/pages/projects";
 import { Settings } from "@/pages/settings";
 import { Skills } from "@/pages/skills";
 import { Status } from "@/pages/status";
@@ -43,6 +45,8 @@ function AnimatedRoutes() {
           <Route path="/actions" element={<Actions />} />
           <Route path="/animation" element={<AnimationStudio />} />
           <Route path="/layers" element={<LayerManager />} />
+          <Route path="/projects" element={<Projects />} />
+          <Route path="/projects/:id" element={<ProjectDetail />} />
           <Route path="/depot" element={<Depot />} />
           <Route path="/logs" element={<Logs />} />
           <Route path="/chat" element={<Chat />} />

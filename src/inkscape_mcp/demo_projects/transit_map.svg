@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd" id="svg_transit_map" version="1.1" width="900" height="700" viewBox="0 0 900 700">
+  <title>Transit map (fictional city)</title>
+  <desc>45-degree metro diagram: four lines, interchanges, river, legend.</desc>
+  <sodipodi:namedview id="namedview" inkscape:document-units="px" pagecolor="#ffffff" bordercolor="#666666" showgrid="false"/>
+  <defs id="defs">
+
+  </defs>
+  <g inkscape:groupmode="layer" id="layer_base" inkscape:label="Base">
+    <rect width="900" height="700" fill="#f8fafc"/>
+    <path id="river" d="M 0,440 C 160,400 260,470 400,450 S 640,360 760,420 S 880,470 900,450" fill="none" stroke="#bae6fd" stroke-width="46" stroke-linecap="round"/>
+    <text x="780" y="478" font-family="'Segoe UI', Arial, sans-serif" font-size="13" font-weight="normal" fill="#0369a1" text-anchor="start" font-style="italic">River Wend</text>
+  </g>
+  <g inkscape:groupmode="layer" id="layer_lines" inkscape:label="Lines">
+    <polyline id="line_red" points="80,300 320,300 420,200 720,200 820,100" fill="none" stroke="#e11d48" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+    <polyline id="line_blue" points="420,580 420,400 320,300 320,100" fill="none" stroke="#2563eb" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+    <polyline id="line_green" points="120,520 300,520 420,400 620,400 720,300 720,80" fill="none" stroke="#16a34a" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+    <polyline id="line_yellow" points="560,560 560,140 500,80" fill="none" stroke="#eab308" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <g inkscape:groupmode="layer" id="layer_stations" inkscape:label="Stations">
+    <circle id="st_0" cx="80" cy="300" r="6" fill="#ffffff" stroke="#0f172a" stroke-width="2.5"/>
+    <circle id="st_1" cx="200" cy="300" r="6" fill="#ffffff" stroke="#0f172a" stroke-width="2.5"/>
+    <circle id="st_2" cx="320" cy="300" r="10" fill="#ffffff" stroke="#0f172a" stroke-width="3.5"/>
+    <circle id="st_3" cx="500" cy="200" r="6" fill="#ffffff" stroke="#0f172a" stroke-width="2.5"/>
+    <circle id="st_4" cx="560" cy="200" r="10" fill="#ffffff" stroke="#0f172a" stroke-width="3.5"/>
+    <circle id="st_5" cx="720" cy="200" r="10" fill="#ffffff" stroke="#0f172a" stroke-width="3.5"/>
+    <circle id="st_6" cx="820" cy="100" r="6" fill="#ffffff" stroke="#0f172a" stroke-width="2.5"/>
+    <circle id="st_7" cx="420" cy="580" r="6" fill="#ffffff" stroke="#0f172a" stroke-width="2.5"/>
+    <circle id="st_8" cx="420" cy="480" r="6" fill="#ffffff" stroke="#0f172a" stroke-width="2.5"/>
+    <circle id="st_9" cx="420" cy="400" r="10" fill="#ffffff" stroke="#0f172a" stroke-width="3.5"/>
+    <circle id="st_10" cx="320" cy="200" r="6" fill="#ffffff" stroke="#0f172a" stroke-width="2.5"/>
+    <circle id="st_11" cx="320" cy="100" r="6" fill="#ffffff" stroke="#0f172a" stroke-width="2.5"/>
+    <circle id="st_12" cx="120" cy="520" r="6" fill="#ffffff" stroke="#0f172a" stroke-width="2.5"/>
+    <circle id="st_13" cx="220" cy="520" r="6" fill="#ffffff" stroke="#0f172a" stroke-width="2.5"/>
+    <circle id="st_14" cx="560" cy="400" r="10" fill="#ffffff" stroke="#0f172a" stroke-width="3.5"/>
+    <circle id="st_15" cx="670" cy="350" r="6" fill="#ffffff" stroke="#0f172a" stroke-width="2.5"/>
+    <circle id="st_16" cx="720" cy="80" r="6" fill="#ffffff" stroke="#0f172a" stroke-width="2.5"/>
+    <circle id="st_17" cx="560" cy="560" r="6" fill="#ffffff" stroke="#0f172a" stroke-width="2.5"/>
+    <circle id="st_18" cx="560" cy="480" r="6" fill="#ffffff" stroke="#0f172a" stroke-width="2.5"/>
+    <circle id="st_19" cx="560" cy="300" r="6" fill="#ffffff" stroke="#0f172a" stroke-width="2.5"/>
+    <circle id="st_20" cx="500" cy="80" r="6" fill="#ffffff" stroke="#0f172a" stroke-width="2.5"/>
+  </g>
+  <g inkscape:groupmode="layer" id="layer_labels" inkscape:label="Labels">
+    <text x="94" y="290" font-family="'Segoe UI', Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#0f172a" text-anchor="start">Westgate</text>
+    <text x="214" y="290" font-family="'Segoe UI', Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#0f172a" text-anchor="start">Mill Lane</text>
+    <text x="334" y="290" font-family="'Segoe UI', Arial, sans-serif" font-size="14" font-weight="bold" fill="#0f172a" text-anchor="start">Central</text>
+    <text x="514" y="190" font-family="'Segoe UI', Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#0f172a" text-anchor="start">Library</text>
+    <text x="574" y="190" font-family="'Segoe UI', Arial, sans-serif" font-size="14" font-weight="bold" fill="#0f172a" text-anchor="start">Market</text>
+    <text x="734" y="190" font-family="'Segoe UI', Arial, sans-serif" font-size="14" font-weight="bold" fill="#0f172a" text-anchor="start">Harbour</text>
+    <text x="834" y="90" font-family="'Segoe UI', Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#0f172a" text-anchor="start">Lighthouse</text>
+    <text x="434" y="570" font-family="'Segoe UI', Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#0f172a" text-anchor="start">South Park</text>
+    <text x="434" y="470" font-family="'Segoe UI', Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#0f172a" text-anchor="start">Brickworks</text>
+    <text x="434" y="390" font-family="'Segoe UI', Arial, sans-serif" font-size="14" font-weight="bold" fill="#0f172a" text-anchor="start">Foundry</text>
+    <text x="334" y="190" font-family="'Segoe UI', Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#0f172a" text-anchor="start">Museum</text>
+    <text x="334" y="90" font-family="'Segoe UI', Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#0f172a" text-anchor="start">North Hill</text>
+    <text x="134" y="510" font-family="'Segoe UI', Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#0f172a" text-anchor="start">Old Town</text>
+    <text x="234" y="510" font-family="'Segoe UI', Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#0f172a" text-anchor="start">Canal Street</text>
+    <text x="574" y="390" font-family="'Segoe UI', Arial, sans-serif" font-size="14" font-weight="bold" fill="#0f172a" text-anchor="start">Gardens</text>
+    <text x="684" y="340" font-family="'Segoe UI', Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#0f172a" text-anchor="start">Ropewalk</text>
+    <text x="734" y="70" font-family="'Segoe UI', Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#0f172a" text-anchor="start">Pier</text>
+    <text x="574" y="550" font-family="'Segoe UI', Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#0f172a" text-anchor="start">Stadium</text>
+    <text x="574" y="470" font-family="'Segoe UI', Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#0f172a" text-anchor="start">Quarry Road</text>
+    <text x="574" y="290" font-family="'Segoe UI', Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#0f172a" text-anchor="start">Arts Quarter</text>
+    <text x="514" y="70" font-family="'Segoe UI', Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#0f172a" text-anchor="start">Observatory</text>
+  </g>
+  <g inkscape:groupmode="layer" id="layer_legend" inkscape:label="Legend and title">
+    <rect x="40" y="560" width="300" height="118" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+    <path d="M 58,581 h 34" stroke="#e11d48" stroke-width="8" stroke-linecap="round"/>
+    <text x="104" y="586" font-family="'Segoe UI', Arial, sans-serif" font-size="13" font-weight="normal" fill="#0f172a" text-anchor="start">Harbour Line</text>
+    <path d="M 58,605 h 34" stroke="#2563eb" stroke-width="8" stroke-linecap="round"/>
+    <text x="104" y="610" font-family="'Segoe UI', Arial, sans-serif" font-size="13" font-weight="normal" fill="#0f172a" text-anchor="start">Foundry Line</text>
+    <path d="M 58,629 h 34" stroke="#16a34a" stroke-width="8" stroke-linecap="round"/>
+    <text x="104" y="634" font-family="'Segoe UI', Arial, sans-serif" font-size="13" font-weight="normal" fill="#0f172a" text-anchor="start">Canal Line</text>
+    <path d="M 58,653 h 34" stroke="#eab308" stroke-width="8" stroke-linecap="round"/>
+    <text x="104" y="658" font-family="'Segoe UI', Arial, sans-serif" font-size="13" font-weight="normal" fill="#0f172a" text-anchor="start">Quarry Line</text>
+    <text x="40" y="50" font-family="'Segoe UI', Arial, sans-serif" font-size="28" font-weight="bold" fill="#0f172a" text-anchor="start">Riverton Metro</text>
+    <text x="40" y="72" font-family="'Segoe UI', Arial, sans-serif" font-size="13" font-weight="normal" fill="#64748b" text-anchor="start">A fictional city. Interchanges are drawn larger.</text>
+  </g>
+</svg>

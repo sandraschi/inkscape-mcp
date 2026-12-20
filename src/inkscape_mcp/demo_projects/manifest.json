@@ -1,6 +1,69 @@
 {
   "projects": [
     {
+      "slug": "laser-box",
+      "file": "laser_box.svg",
+      "name": "Finger-joint laser box",
+      "description": "Five panels of an open 100 x 70 x 50 mm box, 3 mm stock, kerf-compensated finger joints. Red cut, black engrave, notes layer to hide. Try Fit canvas, then export DXF.",
+      "tags": ["laser", "fabrication", "mm", "parametric"]
+    },
+    {
+      "slug": "business-card",
+      "file": "business_card.svg",
+      "name": "Business card (print ready)",
+      "description": "85 x 55 mm card with 3 mm bleed, crop marks and safe-area guides on their own layers. Accents are clipped to the bleed. Try Objects to paths to outline the type for print.",
+      "tags": ["print", "bleed", "mm", "text"]
+    },
+    {
+      "slug": "isometric-village",
+      "file": "isometric_village.svg",
+      "name": "Isometric voxel cottage",
+      "description": "Cottage, pond, path and tree from isometric voxels, one polygon per visible face, split into Ground, Buildings and Nature layers. Try Union all to see the silhouette.",
+      "tags": ["illustration", "isometric", "layers"]
+    },
+    {
+      "slug": "star-tiling",
+      "file": "star_tiling.svg",
+      "name": "Eight-point star tiling",
+      "description": "Seamless geometric pattern from one SVG <pattern> tile, next to the tile's construction (two squares in a circle). Try Plain SVG and see the pattern survive.",
+      "tags": ["pattern", "geometry"]
+    },
+    {
+      "slug": "mandala",
+      "file": "mandala.svg",
+      "name": "Spirograph mandala",
+      "description": "Hypotrochoid curve (1800 points), petal ring and rose curve with gradient strokes. Dense paths: a good subject for simplify and combine.",
+      "tags": ["generative", "paths", "gradient"]
+    },
+    {
+      "slug": "animated-loader",
+      "file": "animated_loader.svg",
+      "name": "Animated loader (SMIL)",
+      "description": "Orbiting dots, pulsing core and a drawing arc, animated with SMIL. Plays in the browser preview; Inkscape keeps the animation elements but does not play them.",
+      "tags": ["animation", "smil", "ui"]
+    },
+    {
+      "slug": "synthwave-poster",
+      "file": "synthwave_poster.svg",
+      "name": "Synthwave gig poster",
+      "description": "Gradient sky, sun sliced by a clipPath, perspective grid and a glowing title (Gaussian blur filter). For a fictional band. Try Objects to paths on the type.",
+      "tags": ["poster", "gradient", "filter", "clip"]
+    },
+    {
+      "slug": "sample-chart",
+      "file": "sample_chart.svg",
+      "name": "Bar and donut chart",
+      "description": "Monthly bar chart with gridlines and a donut chart with legend, from invented sample data (labelled as such). Every bar and slice has its own id.",
+      "tags": ["chart", "infographic", "data"]
+    },
+    {
+      "slug": "transit-map",
+      "file": "transit_map.svg",
+      "name": "Transit map (fictional city)",
+      "description": "Metro diagram with 45-degree routing: four lines, interchanges, river and legend on separate layers. Try Break apart and Combine on the lines.",
+      "tags": ["map", "diagram", "layers"]
+    },
+    {
       "slug": "logo-badge",
       "file": "logo_badge.svg",
       "name": "Logo badge",

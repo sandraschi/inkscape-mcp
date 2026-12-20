@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd" id="svg_chart" version="1.1" width="850" height="520" viewBox="0 0 850 520">
+  <title>Sample chart: bars and donut</title>
+  <desc>Bar chart with gridlines and a donut chart with legend, from sample data.</desc>
+  <sodipodi:namedview id="namedview" inkscape:document-units="px" pagecolor="#ffffff" bordercolor="#666666" showgrid="false"/>
+  <defs id="defs">
+
+  </defs>
+  <g inkscape:groupmode="layer" id="layer_card" inkscape:label="Card">
+    <rect id="card" x="10" y="10" width="830" height="500" rx="16" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+    <text x="40" y="56" font-family="'Segoe UI', Arial, sans-serif" font-size="24" font-weight="bold" fill="#0f172a" text-anchor="start">Vector exports per month</text>
+    <text x="40" y="80" font-family="'Segoe UI', Arial, sans-serif" font-size="14" font-weight="normal" fill="#94a3b8" text-anchor="start">Sample data, invented for this demo</text>
+    <text x="620" y="115" font-family="'Segoe UI', Arial, sans-serif" font-size="15" font-weight="bold" fill="#0f172a" text-anchor="start">By format</text>
+  </g>
+  <g inkscape:groupmode="layer" id="layer_axes" inkscape:label="Grid and axes">
+    <path d="M 70,410 H 530" stroke="#e2e8f0" stroke-width="1"/>
+    <text x="60" y="414" font-family="'Segoe UI', Arial, sans-serif" font-size="12" font-weight="normal" fill="#64748b" text-anchor="end">0</text>
+    <path d="M 70,360 H 530" stroke="#e2e8f0" stroke-width="1"/>
+    <text x="60" y="364" font-family="'Segoe UI', Arial, sans-serif" font-size="12" font-weight="normal" fill="#64748b" text-anchor="end">20</text>
+    <path d="M 70,310 H 530" stroke="#e2e8f0" stroke-width="1"/>
+    <text x="60" y="314" font-family="'Segoe UI', Arial, sans-serif" font-size="12" font-weight="normal" fill="#64748b" text-anchor="end">40</text>
+    <path d="M 70,260 H 530" stroke="#e2e8f0" stroke-width="1"/>
+    <text x="60" y="264" font-family="'Segoe UI', Arial, sans-serif" font-size="12" font-weight="normal" fill="#64748b" text-anchor="end">60</text>
+    <path d="M 70,210 H 530" stroke="#e2e8f0" stroke-width="1"/>
+    <text x="60" y="214" font-family="'Segoe UI', Arial, sans-serif" font-size="12" font-weight="normal" fill="#64748b" text-anchor="end">80</text>
+    <path d="M 70,160 H 530" stroke="#e2e8f0" stroke-width="1"/>
+    <text x="60" y="164" font-family="'Segoe UI', Arial, sans-serif" font-size="12" font-weight="normal" fill="#64748b" text-anchor="end">100</text>
+    <path d="M 70,110 H 530" stroke="#e2e8f0" stroke-width="1"/>
+    <text x="60" y="114" font-family="'Segoe UI', Arial, sans-serif" font-size="12" font-weight="normal" fill="#64748b" text-anchor="end">120</text>
+  </g>
+  <g inkscape:groupmode="layer" id="layer_bars" inkscape:label="Bars">
+    <rect id="bar_jan" x="76.9" y="305" width="24.53" height="105" rx="3" fill="#93c5fd"/>
+    <text x="89.17" y="430" font-family="'Segoe UI', Arial, sans-serif" font-size="12" font-weight="normal" fill="#475569" text-anchor="middle">Jan</text>
+    <rect id="bar_feb" x="115.23" y="282.5" width="24.53" height="127.5" rx="3" fill="#93c5fd"/>
+    <text x="127.5" y="430" font-family="'Segoe UI', Arial, sans-serif" font-size="12" font-weight="normal" fill="#475569" text-anchor="middle">Feb</text>
+    <rect id="bar_mar" x="153.57" y="292.5" width="24.53" height="117.5" rx="3" fill="#93c5fd"/>
+    <text x="165.83" y="430" font-family="'Segoe UI', Arial, sans-serif" font-size="12" font-weight="normal" fill="#475569" text-anchor="middle">Mar</text>
+    <rect id="bar_apr" x="191.9" y="252.5" width="24.53" height="157.5" rx="3" fill="#93c5fd"/>
+    <text x="204.17" y="430" font-family="'Segoe UI', Arial, sans-serif" font-size="12" font-weight="normal" fill="#475569" text-anchor="middle">Apr</text>
+    <rect id="bar_may" x="230.23" y="235" width="24.53" height="175" rx="3" fill="#93c5fd"/>
+    <text x="242.5" y="430" font-family="'Segoe UI', Arial, sans-serif" font-size="12" font-weight="normal" fill="#475569" text-anchor="middle">May</text>
+    <rect id="bar_jun" x="268.57" y="245" width="24.53" height="165" rx="3" fill="#93c5fd"/>
+    <text x="280.83" y="430" font-family="'Segoe UI', Arial, sans-serif" font-size="12" font-weight="normal" fill="#475569" text-anchor="middle">Jun</text>
+    <rect id="bar_jul" x="306.9" y="225" width="24.53" height="185" rx="3" fill="#93c5fd"/>
+    <text x="319.17" y="430" font-family="'Segoe UI', Arial, sans-serif" font-size="12" font-weight="normal" fill="#475569" text-anchor="middle">Jul</text>
+    <rect id="bar_aug" x="345.23" y="207.5" width="24.53" height="202.5" rx="3" fill="#93c5fd"/>
+    <text x="357.5" y="430" font-family="'Segoe UI', Arial, sans-serif" font-size="12" font-weight="normal" fill="#475569" text-anchor="middle">Aug</text>
+    <rect id="bar_sep" x="383.57" y="217.5" width="24.53" height="192.5" rx="3" fill="#93c5fd"/>
+    <text x="395.83" y="430" font-family="'Segoe UI', Arial, sans-serif" font-size="12" font-weight="normal" fill="#475569" text-anchor="middle">Sep</text>
+    <rect id="bar_oct" x="421.9" y="185" width="24.53" height="225" rx="3" fill="#93c5fd"/>
+    <text x="434.17" y="430" font-family="'Segoe UI', Arial, sans-serif" font-size="12" font-weight="normal" fill="#475569" text-anchor="middle">Oct</text>
+    <rect id="bar_nov" x="460.23" y="170" width="24.53" height="240" rx="3" fill="#93c5fd"/>
+    <text x="472.5" y="430" font-family="'Segoe UI', Arial, sans-serif" font-size="12" font-weight="normal" fill="#475569" text-anchor="middle">Nov</text>
+    <rect id="bar_dec" x="498.57" y="150" width="24.53" height="260" rx="3" fill="#2563eb"/>
+    <text x="510.83" y="430" font-family="'Segoe UI', Arial, sans-serif" font-size="12" font-weight="normal" fill="#475569" text-anchor="middle">Dec</text>
+    <text x="510.83" y="142" font-family="'Segoe UI', Arial, sans-serif" font-size="13" font-weight="bold" fill="#1d4ed8" text-anchor="middle">104</text>
+  </g>
+  <g inkscape:groupmode="layer" id="layer_donut" inkscape:label="Donut">
+    <path id="slice_svg" d="M 700,145 A 105,105 0 0 1 726.11,351.7 L 715.42,310.05 A 62,62 0 0 0 700,188 Z" fill="#2563eb" stroke="#ffffff" stroke-width="2"/>
+    <path id="slice_png" d="M 726.11,351.7 A 105,105 0 0 1 595.83,263.16 L 638.49,257.77 A 62,62 0 0 0 715.42,310.05 Z" fill="#0ea5e9" stroke="#ffffff" stroke-width="2"/>
+    <path id="slice_pdf" d="M 595.83,263.16 A 105,105 0 0 1 643.74,161.35 L 666.78,197.65 A 62,62 0 0 0 638.49,257.77 Z" fill="#f59e0b" stroke="#ffffff" stroke-width="2"/>
+    <path id="slice_dxf" d="M 643.74,161.35 A 105,105 0 0 1 700,145 L 700,188 A 62,62 0 0 0 666.78,197.65 Z" fill="#10b981" stroke="#ffffff" stroke-width="2"/>
+    <text x="700" y="248" font-family="'Segoe UI', Arial, sans-serif" font-size="26" font-weight="bold" fill="#0f172a" text-anchor="middle">861</text>
+    <text x="700" y="270" font-family="'Segoe UI', Arial, sans-serif" font-size="13" font-weight="normal" fill="#64748b" text-anchor="middle">exports</text>
+    <rect x="620" y="379" width="12" height="12" rx="2" fill="#2563eb"/>
+    <text x="640" y="390" font-family="'Segoe UI', Arial, sans-serif" font-size="13" font-weight="normal" fill="#334155" text-anchor="start">SVG  46%</text>
+    <rect x="620" y="401" width="12" height="12" rx="2" fill="#0ea5e9"/>
+    <text x="640" y="412" font-family="'Segoe UI', Arial, sans-serif" font-size="13" font-weight="normal" fill="#334155" text-anchor="start">PNG  27%</text>
+    <rect x="620" y="423" width="12" height="12" rx="2" fill="#f59e0b"/>
+    <text x="640" y="434" font-family="'Segoe UI', Arial, sans-serif" font-size="13" font-weight="normal" fill="#334155" text-anchor="start">PDF  18%</text>
+    <rect x="620" y="445" width="12" height="12" rx="2" fill="#10b981"/>
+    <text x="640" y="456" font-family="'Segoe UI', Arial, sans-serif" font-size="13" font-weight="normal" fill="#334155" text-anchor="start">DXF  9%</text>
+  </g>
+</svg>

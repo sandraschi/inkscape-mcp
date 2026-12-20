@@ -23,7 +23,9 @@ try:
     with open(_DBG, "a") as f:
         ...
 except Exception as exc:
-    with open(r"C:\Users\sandr\AppData\Local\ai.fleet.inkscape-mcp\run_server_crash.log", "a") as cf:
+    with open(
+        r"C:\Users\sandr\AppData\Local\ai.fleet.inkscape-mcp\run_server_crash.log", "a"
+    ) as cf:
         cf.write(f"run_server.py PID={os.getpid()} debug log ERROR: {exc}\n")
         cf.flush()
 ```

@@ -273,11 +273,13 @@ result = inkscape_system("list_extensions")
 
 **execute_extension**: Execute any Inkscape extension
 ```python
-result = inkscape_system("execute_extension",
-                        extension_id="org.project_ag.batch_trace",
-                        extension_params={"input_dir": "/path/to/images", "colors": 8},
-                        input_file="input.svg",
-                        output_file="output.svg")
+result = inkscape_system(
+    "execute_extension",
+    extension_id="org.project_ag.batch_trace",
+    extension_params={"input_dir": "/path/to/images", "colors": 8},
+    input_file="input.svg",
+    output_file="output.svg",
+)
 ```
 
 ### Built-in Unity/VRChat Extensions (AG Series)
@@ -357,6 +359,7 @@ Extensions consist of two files in the extensions directory:
 ```python
 import inkex
 
+
 class CustomExtension(inkex.EffectExtension):
     def add_arguments(self, pars):
         pars.add_argument("--param1", type=str, help="Parameter 1")
@@ -366,7 +369,8 @@ class CustomExtension(inkex.EffectExtension):
         param1 = self.options.param1
         # Process SVG document...
 
-if __name__ == '__main__':
+
+if __name__ == "__main__":
     CustomExtension().run()
 ```
 
@@ -429,22 +433,32 @@ extension_config:
 ### Logo Creation Workflow
 ```python
 # 1. Generate text-based logo
-result1 = await inkscape_vector("text_to_path", input_path="logo.svg", text="ACME Corp", font="Arial Bold")
+result1 = await inkscape_vector(
+    "text_to_path", input_path="logo.svg", text="ACME Corp", font="Arial Bold"
+)
 
 # 2. Apply boolean operations for design
-result2 = await inkscape_vector("apply_boolean", input_path="logo.svg", operation_type="union", object_ids=["text", "icon"])
+result2 = await inkscape_vector(
+    "apply_boolean", input_path="logo.svg", operation_type="union", object_ids=["text", "icon"]
+)
 
 # 3. Optimize for web deployment
-result3 = await inkscape_vector("optimize_svg", input_path="logo.svg", output_path="logo_optimized.svg")
+result3 = await inkscape_vector(
+    "optimize_svg", input_path="logo.svg", output_path="logo_optimized.svg"
+)
 
 # 4. Generate preview
-result4 = await inkscape_vector("render_preview", input_path="logo_optimized.svg", output_path="logo_preview.png", dpi=150)
+result4 = await inkscape_vector(
+    "render_preview", input_path="logo_optimized.svg", output_path="logo_preview.png", dpi=150
+)
 ```
 
 ### Technical Drawing Workflow
 ```python
 # 1. Import CAD data or create from scratch
-result1 = await inkscape_vector("construct_svg", description="Create isometric cube with dimensions")
+result1 = await inkscape_vector(
+    "construct_svg", description="Create isometric cube with dimensions"
+)
 
 # 2. Add measurements and annotations
 result2 = await inkscape_vector("measure_object", input_path="drawing.svg", object_id="cube")
@@ -462,7 +476,9 @@ result4 = await inkscape_analysis("statistics", input_path="drawing.svg")
 result1 = await inkscape_vector("path_clean", input_path="imported.svg", output_path="clean.svg")
 
 # 2. Simplify paths for web performance
-result2 = await inkscape_vector("path_simplify", input_path="clean.svg", output_path="simple.svg", threshold=0.01)
+result2 = await inkscape_vector(
+    "path_simplify", input_path="clean.svg", output_path="simple.svg", threshold=0.01
+)
 
 # 3. Remove metadata and optimize
 result3 = await inkscape_vector("scour_svg", input_path="simple.svg", output_path="optimized.svg")

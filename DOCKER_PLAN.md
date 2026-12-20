@@ -265,8 +265,8 @@ VOLUME ["/app/logs"]
 # Add Prometheus metrics endpoint
 from prometheus_client import start_http_server, Counter, Histogram
 
-REQUEST_COUNT = Counter('requests_total', 'Total requests')
-REQUEST_LATENCY = Histogram('request_latency_seconds', 'Request latency')
+REQUEST_COUNT = Counter("requests_total", "Total requests")
+REQUEST_LATENCY = Histogram("request_latency_seconds", "Request latency")
 ```
 
 ## Implementation Timeline

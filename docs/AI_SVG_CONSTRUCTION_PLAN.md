@@ -78,14 +78,18 @@ context_info = await _gather_svg_context(reference_svgs, dimensions)
 #### **Phase 2: LLM Script Generation**
 ```python
 # Generate SVG via FastMCP sampling
-svg_request = await ctx.sample(messages=[{
-    "role": "user",
-    "content": f"Generate SVG code for: {description}\n\n"
-              f"Style: {style_preset}\n"
-              f"Dimensions: {dimensions}\n"
-              f"Design elements: {design_elements}\n"
-              f"Context: {context_info}"
-}])
+svg_request = await ctx.sample(
+    messages=[
+        {
+            "role": "user",
+            "content": f"Generate SVG code for: {description}\n\n"
+            f"Style: {style_preset}\n"
+            f"Dimensions: {dimensions}\n"
+            f"Design elements: {design_elements}\n"
+            f"Context: {context_info}",
+        }
+    ]
+)
 ```
 
 #### **Phase 3: Validation & Optimization**
@@ -105,7 +109,7 @@ await _save_svg_to_repository(
     description=description,
     style_preset=style_preset,
     complexity=complexity,
-    quality_score=validation.quality_score
+    quality_score=validation.quality_score,
 )
 ```
 
@@ -117,7 +121,7 @@ construct_svg(
     description="coat of arms of the Trumponian Empire with donkey and hamburger rampant",
     style_preset="heraldic",
     complexity="complex",
-    color_scheme="patriotic"
+    color_scheme="patriotic",
 )
 ```
 
@@ -127,7 +131,7 @@ construct_svg(
     description="flowchart showing AI model training pipeline",
     style_preset="technical",
     complexity="standard",
-    dimensions="1024x768"
+    dimensions="1024x768",
 )
 ```
 
@@ -137,7 +141,7 @@ construct_svg(
     description="intricate mandala pattern with geometric symmetry",
     style_preset="decorative",
     complexity="complex",
-    color_scheme="monochrome"
+    color_scheme="monochrome",
 )
 ```
 

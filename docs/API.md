@@ -26,9 +26,9 @@ Generate SVG graphics from natural language descriptions.
         "style_preset": str,
         "quality_level": str,
         "generation_time": float,
-        "iterations": int
+        "iterations": int,
     },
-    "quality_score": float
+    "quality_score": float,
 }
 ```
 
@@ -156,14 +156,7 @@ Discover all available Inkscape extensions.
         "name": str,
         "category": str,
         "description": str,
-        "parameters": [
-            {
-                "name": str,
-                "type": str,
-                "required": bool,
-                "description": str
-            }
-        ]
+        "parameters": [{"name": str, "type": str, "required": bool, "description": str}],
     }
 ]
 ```
@@ -182,11 +175,7 @@ Execute an Inkscape extension with parameters.
     "success": bool,
     "output_path": str,
     "execution_time": float,
-    "extension_info": {
-        "id": str,
-        "name": str,
-        "version": str
-    }
+    "extension_info": {"id": str, "name": str, "version": str},
 }
 ```
 
@@ -201,8 +190,8 @@ All operations return structured error responses:
         "type": str,  # "validation", "execution", "timeout", "resource"
         "message": str,
         "details": dict,
-        "suggestion": str  # Actionable fix suggestion
-    }
+        "suggestion": str,  # Actionable fix suggestion
+    },
 }
 ```
 

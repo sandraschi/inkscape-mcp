@@ -196,3 +196,6 @@ mcp-server/src/
 # editor and agent backup files
 *.bak-*
 *.bak_*
+
+# Local symlink to mcp-central-docs (absolute path; dangling in any clone)
+scripts/backup-repo.ps1

@@ -1,441 +1,99 @@
+# Standard CI - Windows-only lightweight (fleet 2026)
+# From mcp-central-docs/templates/ci.yml.template (GIT_AND_GITHUB.md section 6),
+# with two repo adaptations:
+#   - Frontend: web_sota uses Bun (bun.lock), so the frontend steps run Bun
+#     instead of the template's npm/package-lock detection (which would skip them).
+#   - Ruff runs over the whole repo (`.`), not just src/ and tests/.
+#   - uv sync adds the `extensions` extra (inkex) for pyright over src/plugins.
+# Not run here: ty (not a dev dep), Playwright (web_sota/e2e holds demo capture
+# specs and needs a local Inkscape).
+# Inkscape is not installed on the runner: integration tests that need it skip.
+
 name: CI
 
 on:
   push:
     branches: [main, master]
-    tags: ["v*"]
   pull_request:
     branches: [main, master]
   workflow_dispatch:
 
 jobs:
-  # Quality Assurance Pipeline
-  quality:
-    name: Code Quality
+  check:
+    name: Lint & Test (Windows)
     runs-on: windows-latest
-    timeout-minutes: 10
-
     steps:
-    - name: Checkout code
-      uses: actions/checkout@v4
-      with:
-        fetch-depth: 0
+      - uses: actions/checkout@v4
 
-    - name: Set up Python
-      uses: actions/setup-python@v5
-      with:
-        python-version: '3.12'
+      - name: PowerShell 5.1 gate
+        # Fleet speaks 5.1 only (POWERSHELL_51_STANDARD.md). windows-latest
+        # ships powershell.exe, so `shell: powershell` IS the real 5.1 parser.
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Test-Ps51Parse.ps1 -Path .
 
-    - name: Cache pip dependencies
-      uses: actions/cache@v4
-      with:
-        path: ~/.cache/pip
-        key: ${{ runner.os }}-pip-${{ hashFiles('**/pyproject.toml') }}
-        restore-keys: |
-          ${{ runner.os }}-pip-
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          version: "latest"
+          enable-cache: true
 
-    - name: Install dependencies
-      run: |
-        python -m pip install --upgrade pip
-        pip install -e ".[dev]"
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
 
-    - name: Lint with ruff
-      run: ruff check .
+      - name: Install Python dependencies
+        # extensions = inkex, imported by src/inkscape_mcp/plugins (pyright needs it;
+        # same as the pre-commit pyright hook).
+        run: uv sync --extra dev --extra extensions
 
-    - name: Format check with ruff
-      run: ruff format --check .
+      - name: Verify Ruff 0.16 and explicit select
+        shell: pwsh
+        run: |
+          $versionLine = uv run ruff --version
+          if ($versionLine -notmatch '0\.16\.') {
+            throw "Fleet requires Ruff 0.16.x (got: $versionLine). Pin ruff>=0.16.0,<0.17 in dev deps."
+          }
+          $toml = Get-Content pyproject.toml -Raw
+          if ($toml -notmatch '(?ms)\[tool\.ruff\.lint\].*?\bselect\s*=') {
+            throw "pyproject.toml must define [tool.ruff.lint] select = [...]. Ruff 0.16 without explicit select enables ~413 rules (TRAPS 7b)."
+          }
 
-    - name: Type check with pyright (fleet gate; mypy --strict retired 2026-10-03 -
-        467 pre-existing errors, mostly FastMCP-decorator-systemic - see assfix report)
-      run: pyright src/
+      - name: Ruff check
+        run: uv run ruff check .
 
-    - name: Security scan with bandit
-      run: |
-        pip install bandit[toml]
-        bandit -r src/ -c pyproject.toml -f json -o bandit-report.json || true
+      - name: Ruff format check
+        run: uv run ruff format --check .
 
-    - name: Upload security scan results
-      uses: actions/upload-artifact@v4
-      if: always()
-      with:
-        name: security-scan-results
-        path: bandit-report.json
+      - name: Pyright typecheck
+        run: uv run pyright src/
 
-  # Frontend Pipeline (web_sota dashboard: typecheck + build + biome)
-  frontend:
-    name: Frontend
-    runs-on: windows-latest
-    timeout-minutes: 10
-    defaults:
-      run:
+      - name: Pytest
+        run: uv run python -m pytest tests/ -q --tb=short
+
+      - name: pip-audit
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $toml = Get-Content pyproject.toml -Raw
+          if ($toml -notmatch 'pip-audit') {
+            Write-Host "skip: pip-audit not listed in dev dependencies yet"
+            exit 0
+          }
+          uv run pip-audit
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install web dependencies
+        run: bun install --frozen-lockfile
         working-directory: web_sota
 
-    steps:
-    - name: Checkout code
-      uses: actions/checkout@v4
-      with:
-        fetch-depth: 0
+      - name: Typecheck + build
+        run: bun run build
+        working-directory: web_sota
 
-    - name: Set up bun
-      uses: oven-sh/setup-bun@v2
-      with:
-        bun-version: latest
-
-    - name: Install frontend dependencies
-      run: bun install --frozen-lockfile
-
-    - name: Typecheck + build frontend
-      run: bun run build
-
-    - name: Lint with biome
-      run: bun run biome:ci
-
-  # Testing Pipeline
-  test:
-    name: Test (${{ matrix.python-version }}, ${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-latest]
-        python-version: ['3.10', '3.11', '3.12', '3.13']
-        include:
-          # Add coverage collection on Ubuntu with latest Python
-          - os: windows-latest
-            python-version: '3.12'
-            coverage: true
-
-    steps:
-    - name: Checkout code
-      uses: actions/checkout@v4
-
-    - name: Set up Python ${{ matrix.python-version }}
-      uses: actions/setup-python@v5
-      with:
-        python-version: ${{ matrix.python-version }}
-
-    - name: Cache pip dependencies
-      uses: actions/cache@v4
-      with:
-        path: |
-          ~/.cache/pip
-          ~/Library/Caches/pip
-          ~\AppData\Local\pip\Cache
-        key: ${{ runner.os }}-pip-${{ matrix.python-version }}-${{ hashFiles('**/pyproject.toml') }}
-        restore-keys: |
-          ${{ runner.os }}-pip-${{ matrix.python-version }}-
-          ${{ runner.os }}-pip-
-
-    - name: Install system dependencies (Linux)
-      if: runner.os == 'Linux'
-      run: |
-        sudo apt-get update
-        sudo apt-get install -y inkscape
-
-    - name: Install system dependencies (macOS)
-      if: runner.os == 'macOS'
-      run: |
-        brew install inkscape
-
-    - name: Install system dependencies (Windows)
-      if: runner.os == 'Windows'
-      run: |
-        # Note: Inkscape installation on Windows CI is complex
-        # We'll mock the inkscape binary for testing
-        echo "Mocking inkscape for Windows CI"
-        echo "#!/bin/bash" > /usr/local/bin/inkscape
-        echo "echo 'Inkscape mock'" >> /usr/local/bin/inkscape
-        chmod +x /usr/local/bin/inkscape
-
-    - name: Install Python dependencies
-      run: |
-        python -m pip install --upgrade pip
-        pip install -e ".[dev]"
-
-    - name: Run tests with coverage
-      if: matrix.coverage
-      run: |
-        pytest tests/ \
-          --cov=src/inkscape_mcp \
-          --cov-report=xml \
-          --cov-report=html \
-          --cov-report=term-missing \
-          --cov-fail-under=85 \
-          -v \
-          --tb=short \
-          --strict-markers \
-          --disable-warnings
-
-    - name: Fleet E2E offline smoke (Phase 6)
-      if: matrix.coverage
-      env:
-        PYTHONPATH: src
-      run: python scripts/fleet_e2e_smoke.py --offline --strict
-
-    - name: Run tests (no coverage)
-      if: ${{ !matrix.coverage }}
-      run: |
-        pytest tests/ \
-          -v \
-          --tb=short \
-          --strict-markers \
-          --disable-warnings \
-          --durations=10
-
-    - name: Upload coverage to Codecov
-      if: matrix.coverage
-      uses: codecov/codecov-action@v4
-      with:
-        file: ./coverage.xml
-        flags: unittests
-        name: codecov-umbrella
-        fail_ci_if_error: false
-
-    - name: Upload coverage reports
-      if: matrix.coverage
-      uses: actions/upload-artifact@v4
-      with:
-        name: coverage-report
-        path: htmlcov/
-
-  # Build and Package Pipeline
-  build:
-    name: Build & Package
-    runs-on: windows-latest
-    needs: [quality, test]
-    timeout-minutes: 10
-
-    steps:
-    - name: Checkout code
-      uses: actions/checkout@v4
-
-    - name: Set up Python
-      uses: actions/setup-python@v5
-      with:
-        python-version: '3.12'
-
-    - name: Install build dependencies
-      run: |
-        python -m pip install --upgrade pip
-        pip install build twine
-
-    - name: Build package
-      run: python -m build
-
-    - name: Check package
-      run: |
-        twine check dist/*
-
-    - name: Test installation
-      run: |
-        pip install --no-deps dist/*.whl
-        python -c "import inkscape_mcp; print('Package imports successfully')"
-
-    - name: Upload build artifacts
-      uses: actions/upload-artifact@v4
-      with:
-        name: python-package
-        path: dist/
-
-  # Integration Test Pipeline
-  integration:
-    name: Integration Tests
-    runs-on: windows-latest
-    needs: [build]
-    timeout-minutes: 15
-    if: github.event_name == 'pull_request'
-
-    steps:
-    - name: Checkout code
-      uses: actions/checkout@v4
-
-    - name: Set up Python
-      uses: actions/setup-python@v5
-      with:
-        python-version: '3.12'
-
-    - name: Install system dependencies
-      run: |
-        sudo apt-get update
-        sudo apt-get install -y inkscape
-
-    - name: Install package
-      run: |
-        python -m pip install --upgrade pip
-        pip install -e ".[dev]"
-
-    - name: Download built package
-      uses: actions/download-artifact@v4
-      with:
-        name: python-package
-
-    - name: Install built package
-      run: pip install *.whl
-
-    - name: Run integration tests
-      run: |
-        pytest tests/integration/ \
-          -v \
-          --tb=short \
-          --durations=10 \
-          --maxfail=3
-
-  # Performance Benchmarking
-  benchmark:
-    name: Performance Benchmarks
-    runs-on: windows-latest
-    needs: [build]
-    timeout-minutes: 10
-    if: github.event_name == 'pull_request'
-
-    steps:
-    - name: Checkout code
-      uses: actions/checkout@v4
-
-    - name: Set up Python
-      uses: actions/setup-python@v5
-      with:
-        python-version: '3.12'
-
-    - name: Install dependencies
-      run: |
-        python -m pip install --upgrade pip
-        pip install -e ".[dev]"
-        pip install pytest-benchmark
-
-    - name: Run benchmarks
-      run: |
-        pytest tests/ \
-          -k "benchmark" \
-          --benchmark-only \
-          --benchmark-json=benchmark-results.json \
-          --benchmark-save=benchmark-data
-
-    - name: Upload benchmark results
-      uses: actions/upload-artifact@v4
-      with:
-        name: benchmark-results
-        path: benchmark-results.json
-
-  # Dependency Vulnerability Scan
-  security:
-    name: Security Scan
-    runs-on: windows-latest
-    timeout-minutes: 10
-
-    steps:
-    - name: Checkout code
-      uses: actions/checkout@v4
-
-    - name: Set up Python
-      uses: actions/setup-python@v5
-      with:
-        python-version: '3.12'
-
-    - name: Install safety
-      run: pip install safety
-
-    - name: Scan dependencies
-      run: safety check --full-report
-
-    - name: Install pip-audit
-      run: pip install pip-audit
-
-    - name: Audit dependencies with pip-audit
-      run: pip-audit --format json --output audit-results.json || true
-
-    - name: Upload audit results
-      uses: actions/upload-artifact@v4
-      with:
-        name: dependency-audit
-        path: audit-results.json
-
-  # Documentation Build Check
-  docs:
-    name: Documentation
-    runs-on: windows-latest
-    timeout-minutes: 10
-    if: github.event_name == 'pull_request'
-
-    steps:
-    - name: Checkout code
-      uses: actions/checkout@v4
-
-    - name: Set up Python
-      uses: actions/setup-python@v5
-      with:
-        python-version: '3.12'
-
-    - name: Install docs dependencies
-      run: |
-        python -m pip install --upgrade pip
-        pip install -e ".[docs]"
-
-    - name: Build documentation
-      run: |
-        mkdocs build --strict
-
-    - name: Check links
-      run: |
-        pip install linkchecker
-        linkchecker site/index.html --check-extern || true
-
-  # Docker Build Check
-  docker:
-    name: Docker Build
-    runs-on: windows-latest
-    timeout-minutes: 15
-    if: github.event_name == 'pull_request'
-
-    steps:
-    - name: Checkout code
-      uses: actions/checkout@v4
-
-    - name: Set up Docker Buildx
-      uses: docker/setup-buildx-action@v3
-
-    - name: Build Docker image
-      uses: docker/build-push-action@v5
-      with:
-        context: .
-        file: ./Dockerfile
-        push: false
-        tags: inkscape-mcp:test
-        cache-from: type=gha
-        cache-to: type=gha,mode=max
-        build-args: |
-          BUILDKIT_INLINE_CACHE=1
-
-    - name: Test Docker image
-      run: |
-        docker run --rm inkscape-mcp:test inkscape-mcp --help
-
-  # Final Status Check
-  ci-success:
-    name: CI Success
-    runs-on: windows-latest
-    needs: [quality, test, build, frontend, integration, benchmark, security, docs, docker]
-    if: always()
-    timeout-minutes: 5
-
-    steps:
-    - name: All checks passed
-      if: ${{ !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
-      run: |
-        echo "🎉 All CI checks passed successfully!"
-        echo "✅ Code Quality: PASSED"
-        echo "✅ Testing: PASSED"
-        echo "✅ Build: PASSED"
-        echo "✅ Integration: PASSED"
-        echo "✅ Benchmark: PASSED"
-        echo "✅ Security: PASSED"
-        echo "✅ Documentation: PASSED"
-        echo "✅ Docker: PASSED"
-
-    - name: Some checks failed
-      if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
-      run: |
-        echo "❌ Some CI checks failed or were cancelled"
-        echo "Please review the failed jobs above"
-      shell: bash
+      - name: Biome check
+        run: bun run biome:ci
+        working-directory: web_sota

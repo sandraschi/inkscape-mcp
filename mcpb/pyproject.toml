@@ -5,7 +5,7 @@
 # Keep in step with [project].dependencies in the repo-root pyproject.toml.
 [project]
 name = "inkscape-mcp-bundle"
-version = "2.7.1"
+version = "2.8.0"
 requires-python = ">=3.12"
 dependencies = [
     "fastmcp>=3.4.4,<4",

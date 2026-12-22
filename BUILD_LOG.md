@@ -14,7 +14,8 @@ Fixed before building:
   `svg-studio.tsx` hardcoded the dev port. Both use `lib/api.ts` now.
 - **CSP**: no `blob:` in `img-src` (Animation preview) and no `frame-src` (API Docs).
 - **F, `free_port`**: killed the owner of the port whoever it was, and ran in the background, so it
-  could also hit the backend spawned right after it. Now image name only, and synchronous.
+  could also hit the backend spawned right after it (issue #15). Now image name only, only when
+  the port is taken, and synchronous.
 - **F/G, exit**: `child.kill()` stops only the PyInstaller bootloader. Now `taskkill /T` on the tree.
 - **F, spawn**: `CREATE_NO_WINDOW`, with stdout and stderr in `backend-spawn.log` (were discarded).
 - **H, build script**: no longer kills whatever listens on 11028. The frozen-binary smoke test used

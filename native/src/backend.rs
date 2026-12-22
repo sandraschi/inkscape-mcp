@@ -120,18 +120,22 @@ fn taskkill(args: &[&str]) {
         .status();
 }
 
-/// Kill a leftover backend of this app, then wait until the port can be bound.
+/// Wait until the port can be bound; if it is taken, kill a leftover backend of this app.
 ///
 /// Image-name only: never kill whoever owns the port (TAURI_PRODUCTION_PITFALLS.md
 /// section 15: that once killed Docker Desktop) and never this app's own exe
-/// (issue #14). Synchronous, so it cannot hit the backend spawned right after it.
+/// (issue #14). Only when the port is taken, because the same exe can be another MCP
+/// client's stdio server, and synchronous, so it cannot hit the backend spawned right
+/// after it (issue #15).
 fn free_port(port: u16) -> bool {
-    #[cfg(windows)]
-    taskkill(&["/F", "/T", "/IM", BACKEND_NAME]);
-    for _ in 0..240 {
+    for attempt in 0..240 {
         // The same bind the backend is about to do.
         if TcpListener::bind(("127.0.0.1", port)).is_ok() {
             return true;
+        }
+        if attempt == 0 {
+            #[cfg(windows)]
+            taskkill(&["/F", "/T", "/IM", BACKEND_NAME]);
         }
         thread::sleep(Duration::from_millis(500));
     }

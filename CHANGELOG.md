@@ -7,8 +7,10 @@ and ship here too.
 ### Fixed (desktop app)
 - **The installed app has its own backend port, 11276** (was 11028, the dev backend's port): it
   runs beside `start.ps1` and neither stops the other.
-- **The app no longer kills whatever program holds its port.** It stops only its own leftover
-  backend, and logs an error if another program has the port.
+- **The app could stay Offline forever** (issue #15): the cleanup of old backends ran in the
+  background and killed the backend that had just been started. It now finishes first.
+- **The app no longer kills whatever program holds its port.** Only if the port is taken it stops
+  a leftover backend of its own; it logs an error if another program has the port.
 - **Closing the app stops its server.** Only the PyInstaller bootloader was killed before; the
   server process could survive and keep the port.
 - **Agent Lab and Vector Actions** used relative URLs that do not reach the backend in the desktop app.

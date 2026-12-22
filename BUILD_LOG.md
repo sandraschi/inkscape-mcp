@@ -1,5 +1,28 @@
 # BUILD_LOG.md — inkscape-mcp NSIS Build Records
 
+## Build 2026-12-22 (v2.8.0)
+
+**Status:** built from the commit tagged `v2.8.0`. Results are added after the release.
+
+### Pre-build audit (TAURI_PRODUCTION_PITFALLS.md Phase 1 checklist A-J)
+
+Fixed before building:
+
+- **A, operator port**: the installed app used the dev backend's port 11028. Now 11276
+  (`inkscape-mcp-native` in WEBAPP_PORTS). `native/build.ps1` compares `backend.rs`, `api.ts` and the CSP.
+- **B, API base**: `web_sota/src/api/mcp.ts` (Agent Lab, Vector Actions) used relative URLs, and
+  `svg-studio.tsx` hardcoded the dev port. Both use `lib/api.ts` now.
+- **CSP**: no `blob:` in `img-src` (Animation preview) and no `frame-src` (API Docs).
+- **F, `free_port`**: killed the owner of the port whoever it was, and ran in the background, so it
+  could also hit the backend spawned right after it. Now image name only, and synchronous.
+- **F/G, exit**: `child.kill()` stops only the PyInstaller bootloader. Now `taskkill /T` on the tree.
+- **F, spawn**: `CREATE_NO_WINDOW`, with stdout and stderr in `backend-spawn.log` (were discarded).
+- **H, build script**: no longer kills whatever listens on 11028. The frozen-binary smoke test used
+  fixed port 11999 and only checked that the port opened; it now uses a free port, needs HTTP 200
+  with tools, kills the process tree, and is followed by a stdio MCP handshake.
+- **CUA script** v13 -> v18 (writes `cua-result.json`), plus `GET /api/v1/request-log` for the
+  backend-receipt phase.
+
 ## Build 2026-09-28 (v2.7.0)
 
 **Status:** Complete — full pass, including a genuine (non-sandboxed) end-to-end verification.

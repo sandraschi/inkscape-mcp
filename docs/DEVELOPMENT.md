@@ -34,6 +34,15 @@ just build-sidecar    # Build PyInstaller backend
 just capture          # Generate screenshots + demo video
 ```
 
+## Release build
+
+`just build-native` writes `dist/inkscape-mcp-<version>-setup.exe`, `just mcpb-pack` writes
+`dist/inkscape-mcp-<version>.mcpb`, and `just cua-nsis-test` installs, clicks through and uninstalls the
+newest installer. Results are recorded in `BUILD_LOG.md`.
+
+The installed app uses port **11276**, the dev backend **11028**. The port is set in `native/src/backend.rs`,
+`web_sota/src/lib/api.ts` and `native/tauri.conf.json`; `native/build.ps1` stops if they differ.
+
 ## Code Standards
 
 - Ruff linting with strict rules

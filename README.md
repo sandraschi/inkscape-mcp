@@ -43,14 +43,16 @@ installing Inkscape, then sets up the server and connects it to your AI app.
 
 ### Or do it yourself
 
-**Claude Desktop only:** download the `.mcpb` from [Releases](https://github.com/sandraschi/inkscape-mcp/releases/latest) and drag it onto Claude.
+**Windows desktop app (with the dashboard):** download `inkscape-mcp-2.8.0-setup.exe` from
+[Releases](https://github.com/sandraschi/inkscape-mcp/releases/latest) and run it. The installer is unsigned, so
+Windows SmartScreen may warn you: click **More info**, then **Run anyway**. Inkscape itself is a separate install
+(`winget install Inkscape.Inkscape`).
 
-**Windows, with the dashboard:** `git clone https://github.com/sandraschi/inkscape-mcp`, then double-click
-**`start.bat`**. It installs what is missing (uv, bun, dependencies), starts the server and opens the dashboard
-at `http://127.0.0.1:11029`. Run it again any time: it resumes or reports that it is already running.
-`stop.bat` stops it. `start.bat -Check` tells you whether it will work here, without installing anything.
+**Claude Desktop only:** download `inkscape-mcp-2.8.0.mcpb` from [Releases](https://github.com/sandraschi/inkscape-mcp/releases/latest) and drag it onto Claude.
 
-**Windows desktop app:** the NSIS installer from [Releases](https://github.com/sandraschi/inkscape-mcp/releases/latest).
+**From source, with the dashboard in your browser:** get the repository, then double-click **`start.bat`**. It installs
+what is missing and opens `http://127.0.0.1:11029`. Steps: [INSTALL.md, Option C](INSTALL.md#option-c---from-source).
+
 
 Every method: [INSTALL.md](INSTALL.md).
 

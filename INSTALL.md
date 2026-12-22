@@ -11,21 +11,35 @@ Install these if you don't have them already:
 | Git | Clone repo (manual only) | `winget install Git.Git` |
 | Python + uv | Run server (manual only) | `winget install astral-sh.uv` |
 
-> Windows: all installs via [winget](https://learn.microsoft.com/en-us/windows/package-manager/winget/)  
-> macOS: use `brew install` equivalents  
+> Windows: all installs via [winget](https://learn.microsoft.com/en-us/windows/package-manager/winget/)
+> macOS: use `brew install` equivalents
 > Linux: use your distro package manager
 
 ## Option A — Claude Desktop MCPB (Recommended)
 
-1. Download `inkscape-mcp-v2.6.0.mcpb` from [Releases](https://github.com/sandraschi/inkscape-mcp/releases)
+1. Download `inkscape-mcp-2.8.0.mcpb` from [Releases](https://github.com/sandraschi/inkscape-mcp/releases)
 2. Open Claude Desktop → drag the file onto the window
 3. Start prompting: *"Create a bouncing circle animation"*
 
 ## Option B — Windows Desktop App
 
-Download `Inkscape MCP_2.6.0_x64-setup.exe` from [Releases](https://github.com/sandraschi/inkscape-mcp/releases) and run the installer. The app opens a browser dashboard at `http://127.0.0.1:11029`.
+1. Download `inkscape-mcp-2.8.0-setup.exe` from [Releases](https://github.com/sandraschi/inkscape-mcp/releases) and run it.
+2. The installer is unsigned. If Windows SmartScreen warns you, click **More info**, then **Run anyway**.
+3. Start **Inkscape MCP** from the Start menu. The dashboard opens in the app's own window.
 
-## Option C — Manual Setup
+The app runs its own backend on `127.0.0.1:11276`, so it does not collide with a copy started from source
+(ports 11028 and 11029).
+
+## Option C - From source
+
+### With the dashboard (Windows)
+
+**Windows, with the dashboard:** `git clone https://github.com/sandraschi/inkscape-mcp`, then double-click
+**`start.bat`**. It installs what is missing (uv, bun, dependencies), starts the server and opens the dashboard
+at `http://127.0.0.1:11029`. Run it again any time: it resumes or reports that it is already running.
+`stop.bat` stops it. `start.bat -Check` tells you whether it will work here, without installing anything.
+
+### MCP server only
 
 1. Clone and install:
    ```bash

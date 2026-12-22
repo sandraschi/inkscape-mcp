@@ -1,7 +1,32 @@
 
-## [Unreleased] - 2026-12-20 (audit 2026-12-12 sec 2: tools that reported success and did nothing)
+## [2.8.0] - 2026-12-22
 
-### Fixed
+First release since 2.7.0; 2.7.1 and the two "Unreleased" sections below it were never published
+and ship here too.
+
+### Fixed (desktop app)
+- **The installed app has its own backend port, 11276** (was 11028, the dev backend's port): it
+  runs beside `start.ps1` and neither stops the other.
+- **The app no longer kills whatever program holds its port.** It stops only its own leftover
+  backend, and logs an error if another program has the port.
+- **Closing the app stops its server.** Only the PyInstaller bootloader was killed before; the
+  server process could survive and keep the port.
+- **Agent Lab and Vector Actions** used relative URLs that do not reach the backend in the desktop app.
+- **Animation preview and API Docs** were blocked by the app's content security policy.
+
+### Fixed (Claude Desktop bundle)
+- **The bundle shipped without its dependencies** (BUG-110) and could not start on a machine
+  that did not already have them.
+
+### Added (release tooling)
+- `GET /api/v1/request-log`: recent requests, used by the installer smoke test.
+- The build tests the frozen backend over HTTP and with a stdio MCP handshake.
+- `claude-opus-5-6` in the curated Anthropic model list.
+
+### Changed
+- Release files are named `inkscape-mcp-<version>-setup.exe` and `inkscape-mcp-<version>.mcpb`.
+
+### Fixed (tools that reported success and did nothing, audit 2026-12-12)
 - **Boolean ops used non-existent actions** (`selection-union` etc.). Now `path-union`,
   `path-difference`, `path-intersection`, `path-exclusion` (Inkscape 1.4.4 `--action-list`).
 - **`_apply_boolean` passed its chain as a string**, which `_execute_actions` joined per

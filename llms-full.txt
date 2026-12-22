@@ -1,6 +1,6 @@
 # Inkscape MCP — LLM full manifest
 
-Version **2.7.1** (see `pyproject.toml`). Stack: **Python 3.12+**, **FastMCP ≥3.4.4,<4**, **Inkscape** with CLI.
+Version **2.8.0** (see `pyproject.toml`). Stack: **Python 3.12+**, **FastMCP ≥3.4.4,<4**, **Inkscape** with CLI.
 
 ---
 

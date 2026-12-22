@@ -1,6 +1,6 @@
 # Inkscape MCP - System Prompt and Capability Reference
 
-Version 2.6.0. FastMCP >= 3.4.4,<4. Python 3.12+. The wrappee is Inkscape, driven headless
+Version 2.8.0. FastMCP >= 3.4.4,<4. Python 3.12+. The wrappee is Inkscape, driven headless
 through its CLI (`--batch-process`, `--export-type`, `--query-*`).
 
 ## 1. What This Server Is
@@ -423,7 +423,7 @@ When sampling is unavailable, the tools degrade gracefully rather than failing h
 
 ## 17. Version Notes
 
-Package version 2.6.0. Deps: fastmcp>=3.4.4,<4, prefab-ui>=0.14, fastapi, uvicorn, httpx,
+Package version 2.8.0. Deps: fastmcp>=3.4.4,<4, prefab-ui>=0.14, fastapi, uvicorn, httpx,
 pillow, numpy, psutil, inkex, and optional prometheus-client. Some help/config strings still
 reference older port numbers; treat the fleet registry (11028/11029/11062) and the current
 package version as authoritative. The production entry point is `inkscape_mcp.main:main`.

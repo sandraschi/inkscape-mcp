@@ -15,6 +15,7 @@ Set these in your shell or in `claude_desktop_config.json`:
 | `ANTHROPIC_API_KEY` | — | Anthropic API key (cloud fallback) |
 | `INKSCAPE_PATH` | — | Override Inkscape executable path |
 | `INKSCAPE_GUI_WATCH` | `0` | Set to `1` to enable live GUI watch mode |
+| `PROMETHEUS_HOST` | `127.0.0.1` | Metrics server bind address (the Docker image sets `0.0.0.0`) |
 | `PROMETHEUS_PORT` | `9074` | Metrics server port |
 | `INKSCAPE_MCP_METRICS_ENABLED` | `true` | Enable Prometheus metrics |
 | `INKSCAPE_TAURI` | — | Set by Tauri launcher; enables desktop-mode CORS |

@@ -11,6 +11,8 @@ and ship here too.
   background and killed the backend that had just been started. It now finishes first.
 - **The app no longer kills whatever program holds its port.** Only if the port is taken it stops
   a leftover backend of its own; it logs an error if another program has the port.
+- **No more Windows Firewall prompt**: the metrics server on port 9074 listened on all network
+  interfaces. It now uses `127.0.0.1`; set `PROMETHEUS_HOST=0.0.0.0` to open it (the Docker image does).
 - **Closing the app stops its server.** Only the PyInstaller bootloader was killed before; the
   server process could survive and keep the port.
 - **Agent Lab and Vector Actions** used relative URLs that do not reach the backend in the desktop app.

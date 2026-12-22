@@ -21,6 +21,8 @@ Fixed before building:
 - **H, build script**: no longer kills whatever listens on 11028. The frozen-binary smoke test used
   fixed port 11999 and only checked that the port opened; it now uses a free port, needs HTTP 200
   with tools, kills the process tree, and is followed by a stdio MCP handshake.
+- **Firewall prompt**, found in the first smoke-test screenshots although every phase that showed it
+  passed: `prometheus_client.start_http_server` binds 0.0.0.0. Now 127.0.0.1 (`PROMETHEUS_HOST`).
 - **CUA script** v13 -> v18 (writes `cua-result.json`), plus `GET /api/v1/request-log` for the
   backend-receipt phase.
 

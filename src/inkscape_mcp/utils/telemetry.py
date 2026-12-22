@@ -119,7 +119,8 @@ def start_metrics_server(port: int | None = None) -> None:
     try:
         from prometheus_client import start_http_server
 
-        start_http_server(scrape_port)
+        # prometheus_client binds 0.0.0.0 by default, which makes Windows Firewall prompt.
+        start_http_server(scrape_port, addr=os.getenv("PROMETHEUS_HOST", "127.0.0.1"))
         logger.info("Prometheus metrics server listening on port %s", scrape_port)
     except OSError as exc:
         logger.error("Failed to start Prometheus metrics server on %s: %s", scrape_port, exc)

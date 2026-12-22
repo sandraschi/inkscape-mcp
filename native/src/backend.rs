@@ -106,26 +106,26 @@ pub fn materialize_backend(app: &AppHandle) -> Result<PathBuf, String> {
 fn free_port(port: u16) -> bool {
     #[cfg(windows)]
     {
-        // Fire-and-forget kill via Start-Process (non-blocking).
-        // The Python E10048 retry loop (5×5s) handles lingering processes.
-        //
-        // Never kill by OUR OWN process name or PID (issue #14): this used to
-        // Stop-Process / taskkill "inkscape-mcp-native", which is this app, so the
-        // window died about a second after launch. Only the backend is cleaned
-        // up, plus whoever owns the port as long as that is not us.
+        // LOCAL PATCH (issue #14 follow-up): the upstream version launched a
+        // detached PowerShell (`Start-Process powershell ...`) that killed every
+        // inkscape-mcp-backend.exe BY NAME. Because the launcher returned
+        // immediately, that killer landed ~1s AFTER the fresh backend had been
+        // spawned, so it killed the new backend too -> GUI stayed Offline forever
+        // (observed: newborn backend dies at t+1.3s, port 11028 never binds).
+        // Fix: (a) run the cleanup synchronously so it finishes before we spawn,
+        // (b) kill only the process that actually owns the port, never by name.
         let own_pid = std::process::id();
         let kill = format!(
-            "Start-Process powershell -WindowStyle Hidden -ArgumentList \
-             '-NoProfile -Command \"Stop-Process -Name inkscape-mcp-backend -Force -ErrorAction SilentlyContinue; \
-             taskkill /F /IM inkscape-mcp-backend.exe /T; \
-             Get-NetTCPConnection -LocalPort {port} -ErrorAction SilentlyContinue \
+            "Get-NetTCPConnection -LocalPort {port} -ErrorAction SilentlyContinue \
              | Where-Object {{ $_.OwningProcess -ne {own_pid} }} \
-             | ForEach-Object {{ taskkill /F /PID $_.OwningProcess /T }}\"'"
+             | ForEach-Object {{ taskkill /F /PID $_.OwningProcess /T }}"
         );
         let _ = Command::new("powershell.exe")
             .args(["-NoProfile", "-Command", &kill])
             .stdout(Stdio::null()).stderr(Stdio::null())
             .status();
+        // Give the OS a moment to release the port before the new backend binds.
+        thread::sleep(Duration::from_millis(1200));
         true
     }
     #[cfg(not(windows))]

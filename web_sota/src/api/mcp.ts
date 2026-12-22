@@ -1,16 +1,16 @@
 /**
  * MCP API client for Inkscape MCP webapp Agent Lab.
- * Backend: POST /v1/tool (no /api prefix, mounted at server root) on port 11028.
+ * Backend: POST /v1/tool (no /api prefix, mounted at server root).
  */
 
-const API_BASE = "/api";
+import API_BASE from "@/lib/api";
 
 export async function getBackendHealth(): Promise<{
   ok: boolean;
   error?: string;
 }> {
   try {
-    const r = await fetch(`${API_BASE}/health`);
+    const r = await fetch(`${API_BASE}/api/health`);
     if (!r.ok) return { ok: false, error: `HTTP ${r.status}` };
     return { ok: true };
   } catch (e) {
@@ -33,7 +33,7 @@ export async function callTool<T>(
   params: Record<string, unknown> = {},
 ): Promise<MCPResponse<T>> {
   try {
-    const response = await fetch("/v1/tool", {
+    const response = await fetch(`${API_BASE}/v1/tool`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ tool, params }),

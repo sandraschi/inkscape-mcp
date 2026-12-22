@@ -20,6 +20,7 @@ import {
 import type React from "react";
 import { useCallback, useRef, useState } from "react";
 import { cn } from "@/common/utils";
+import API_BASE from "@/lib/api";
 
 // ─────────────────────────────────────────────────────────────────
 // Types
@@ -114,8 +115,6 @@ const EXAMPLE_PROMPTS = [
 // ─────────────────────────────────────────────────────────────────
 // API helper — calls the backend /api/generate-svg endpoint
 // ─────────────────────────────────────────────────────────────────
-
-const API_BASE = import.meta.env.VITE_API_URL || "http://127.0.0.1:11028";
 
 async function callGenerateSvg(params: {
   description: string;

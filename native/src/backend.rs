@@ -1,6 +1,6 @@
 use std::fs::{self, OpenOptions};
 use std::io::{BufRead, BufReader, Write};
-use std::net::{SocketAddr, TcpStream};
+use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::str::FromStr;
@@ -14,7 +14,11 @@ use tauri::{AppHandle, Emitter, Manager};
 pub struct BackendProcess(pub Mutex<Option<Child>>);
 
 const BACKEND_NAME: &str = "inkscape-mcp-backend.exe";
-const BACKEND_PORT: u16 = 11028;
+// Operator port (WEBAPP_PORTS inkscape-mcp-native), never the dev backend's 11028,
+// so the installed app and start.ps1 can run side by side.
+pub const BACKEND_PORT: u16 = 11276;
+#[cfg(windows)]
+const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 fn dev_backend_path() -> Option<PathBuf> {
     if !cfg!(debug_assertions) {
@@ -103,37 +107,44 @@ pub fn materialize_backend(app: &AppHandle) -> Result<PathBuf, String> {
     Ok(clean)
 }
 
-fn free_port(port: u16) -> bool {
-    #[cfg(windows)]
-    {
-        // Fire-and-forget kill via Start-Process (non-blocking).
-        // The Python E10048 retry loop (5×5s) handles lingering processes.
-        //
-        // Never kill by OUR OWN process name or PID (issue #14): this used to
-        // Stop-Process / taskkill "inkscape-mcp-native", which is this app, so the
-        // window died about a second after launch. Only the backend is cleaned
-        // up, plus whoever owns the port as long as that is not us.
-        let own_pid = std::process::id();
-        let kill = format!(
-            "Start-Process powershell -WindowStyle Hidden -ArgumentList \
-             '-NoProfile -Command \"Stop-Process -Name inkscape-mcp-backend -Force -ErrorAction SilentlyContinue; \
-             taskkill /F /IM inkscape-mcp-backend.exe /T; \
-             Get-NetTCPConnection -LocalPort {port} -ErrorAction SilentlyContinue \
-             | Where-Object {{ $_.OwningProcess -ne {own_pid} }} \
-             | ForEach-Object {{ taskkill /F /PID $_.OwningProcess /T }}\"'"
-        );
-        let _ = Command::new("powershell.exe")
-            .args(["-NoProfile", "-Command", &kill])
-            .stdout(Stdio::null()).stderr(Stdio::null())
-            .status();
-        true
-    }
-    #[cfg(not(windows))]
-    { true }
+/// Run taskkill without flashing a console window.
+#[cfg(windows)]
+fn taskkill(args: &[&str]) {
+    use std::os::windows::process::CommandExt;
+    let _ = Command::new("taskkill.exe")
+        .args(args)
+        .creation_flags(CREATE_NO_WINDOW)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status();
 }
 
-fn stop_managed_child(state: &BackendProcess) {
+/// Kill a leftover backend of this app, then wait until the port can be bound.
+///
+/// Image-name only: never kill whoever owns the port (TAURI_PRODUCTION_PITFALLS.md
+/// section 15: that once killed Docker Desktop) and never this app's own exe
+/// (issue #14). Synchronous, so it cannot hit the backend spawned right after it.
+fn free_port(port: u16) -> bool {
+    #[cfg(windows)]
+    taskkill(&["/F", "/T", "/IM", BACKEND_NAME]);
+    for _ in 0..240 {
+        // The same bind the backend is about to do.
+        if TcpListener::bind(("127.0.0.1", port)).is_ok() {
+            return true;
+        }
+        thread::sleep(Duration::from_millis(500));
+    }
+    false
+}
+
+/// Stop the backend started by this app. The backend is a PyInstaller onefile exe:
+/// the child we hold is its bootloader and the server is a grandchild, so the whole
+/// tree has to go, or the server survives and keeps the port.
+pub fn stop_managed_child(state: &BackendProcess) {
     if let Some(mut child) = state.0.lock().unwrap().take() {
+        #[cfg(windows)]
+        taskkill(&["/F", "/T", "/PID", &child.id().to_string()]);
         let _ = child.kill();
         let _ = child.wait();
     }
@@ -141,9 +152,11 @@ fn stop_managed_child(state: &BackendProcess) {
 
 pub fn spawn_backend(app: AppHandle, state: &BackendProcess) -> Result<String, String> {
     stop_managed_child(state);
-    log_line(&app, "spawn_backend: killing old processes...");
-    let _ = free_port(BACKEND_PORT);  // best-effort kill; Python E10048 retry handles leftovers
-    log_line(&app, "spawn_backend: processes killed, materializing backend...");
+    if !free_port(BACKEND_PORT) {
+        let msg = format!("port {BACKEND_PORT} is held by another program");
+        log_line(&app, &msg);
+        return Err(msg);
+    }
 
     let backend_path = materialize_backend(&app)?;
     let workdir = app
@@ -173,16 +186,14 @@ pub fn spawn_backend(app: AppHandle, state: &BackendProcess) -> Result<String, S
         .env("MCP_HOST", "127.0.0.1")
         .env("PYTHONUNBUFFERED", "1")
         .env("INKSCAPE_TAURI", "1")
-        .stdout(Stdio::null())
-        .stderr(Stdio::null());
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
 
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
-        // No creation flags — let the backend inherit the parent's console.
-        // CREATE_NO_WINDOW + Stdio::piped() breaks PyInstaller's console init
-        // even with console=False in the spec. The backend needs a valid
-        // stderr handle to initialize loguru and uvicorn.
+        command.creation_flags(CREATE_NO_WINDOW);
     }
 
     let mut child = command

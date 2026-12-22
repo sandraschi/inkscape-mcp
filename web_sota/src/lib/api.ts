@@ -21,7 +21,9 @@ const ENV_BASE =
     (import.meta.env?.VITE_API_URL as string | undefined)) ||
   "";
 
-const TAURI_FALLBACK = "http://127.0.0.1:11028";
+// The installed app has its own backend port (native/src/backend.rs BACKEND_PORT),
+// so it runs beside the dev backend on 11028. native/build.ps1 checks they match.
+const TAURI_FALLBACK = "http://127.0.0.1:11276";
 
 const API_BASE: string = ENV_BASE || (isTauri() ? TAURI_FALLBACK : "");
 

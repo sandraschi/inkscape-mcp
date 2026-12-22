@@ -230,6 +230,7 @@ from typing import Literal
 
 from pydantic import BaseModel
 
+from .. import __version__
 from ..utils import inkscape_gallery
 from ..utils.execution_mode import describe_execution_mode
 from ..utils.telemetry import set_execution_mode
@@ -306,7 +307,7 @@ async def inkscape_system(
                 data={
                     "server": {
                         "name": "Inkscape MCP Server",
-                        "version": "2.6.0",
+                        "version": __version__,
                         "status": "running",
                         "agent_lab_phase": 6,
                     },

@@ -43,9 +43,13 @@ from starlette.responses import Response
 from starlette.responses import StreamingResponse
 from starlette.routing import Mount
 
+from . import __version__
 from .services import llm_engine
 from .services import llm_settings_store
 from .services import server_settings
+from .services.request_log import LOG_PATH
+from .services.request_log import RequestLog
+from .services.request_log import RequestLogMiddleware
 
 FASTAPI_AVAILABLE = True
 
@@ -848,7 +852,7 @@ def register_rest_api(mcp: Any, config: Any | None = None) -> None:
     if config and hasattr(config, "inkscape_executable"):
         inkscape_exe = config.inkscape_executable
 
-    app = FastAPI(title="Inkscape MCP REST Bridge", version="2.7.1")
+    app = FastAPI(title="Inkscape MCP REST Bridge", version=__version__)
     _start_time = datetime.now(UTC)
 
     app.add_middleware(
@@ -867,6 +871,10 @@ def register_rest_api(mcp: Any, config: Any | None = None) -> None:
         allow_headers=["*"],
         allow_credentials=True,
     )
+
+    request_log = RequestLog()
+    app.add_middleware(RequestLogMiddleware, log=request_log)
+    app.add_api_route(LOG_PATH, request_log.snapshot, methods=["GET"])
 
     _attach_memory_logging()
 
@@ -1700,7 +1708,7 @@ def register_rest_api(mcp: Any, config: Any | None = None) -> None:
         return {
             "status": "ok",
             "server": "inkscape-mcp",
-            "version": "2.7.1",
+            "version": __version__,
             "description": "AI-powered vector graphics and SVG editing server. Exposes Inkscape's full feature surface through the Model Context Protocol.",
             "uptime_seconds": int((datetime.now(UTC) - _start_time).total_seconds()),
             "backend_port": int(_env("MCP_PORT", "11028")),
@@ -1741,7 +1749,7 @@ def register_rest_api(mcp: Any, config: Any | None = None) -> None:
         return {
             "status": "ok",
             "server": "inkscape-mcp",
-            "version": "2.7.1",
+            "version": __version__,
             "uptime_seconds": int((datetime.now(UTC) - _start_time).total_seconds()),
             "tool_count": len(tools),
             "tools": tools,
@@ -1761,7 +1769,7 @@ def register_rest_api(mcp: Any, config: Any | None = None) -> None:
         return {
             "status": "ok",
             "server": "inkscape-mcp",
-            "version": "2.7.1",
+            "version": __version__,
             "tool_count": len(tools),
             "tools": tools,
             "system": {"windows": True},

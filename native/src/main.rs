@@ -1,6 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod backend;
-use backend::{BackendProcess, spawn_backend};
+use backend::{BACKEND_PORT, BackendProcess, spawn_backend, stop_managed_child};
 use std::process::{Command, Stdio};
 use std::thread;
 use std::time::Duration;
@@ -23,7 +23,7 @@ fn spawn_headless_backend() {
         let workdir = path.parent().map(|p| p.to_path_buf()).unwrap_or_default();
         eprintln!("Headless mode: spawning backend at {} from {}", path.display(), workdir.display());
         let mut cmd = std::process::Command::new(&path);
-        cmd.env("MCP_PORT", "11028")
+        cmd.env("MCP_PORT", BACKEND_PORT.to_string())
             .env("MCP_HOST", "127.0.0.1")
             .env("PYTHONUNBUFFERED", "1")
             .env("INKSCAPE_TAURI", "1");
@@ -63,9 +63,7 @@ fn main() {
             .expect("error building tauri application")
             .run(|app, event| {
                 if let tauri::RunEvent::Exit = event {
-                    if let Some(mut child) = app.state::<BackendProcess>().0.lock().unwrap().take() {
-                        let _ = child.kill();
-                    }
+                    stop_managed_child(&app.state::<BackendProcess>());
                 }
             });
     }));

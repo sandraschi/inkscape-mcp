@@ -2,7 +2,7 @@
 
 ## Build 2026-12-22 (v2.8.0)
 
-**Status:** built from the commit tagged `v2.8.0`. Results are added after the release.
+**Status:** both artifacts built from `4ae0bfb`; the tagged commit after it changes only `server.json` and this file. CUA smoke test 12/12 (installer sha256 `94df5be1cffc...`), backend sockets on 127.0.0.1 only.
 
 ### Pre-build audit (TAURI_PRODUCTION_PITFALLS.md Phase 1 checklist A-J)
 

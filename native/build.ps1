@@ -6,20 +6,6 @@ $ResourceDir = "$PSScriptRoot\resources"
 $DevDir = "$PSScriptRoot\binaries"
 New-Item -ItemType Directory -Force -Path $ResourceDir, $DevDir | Out-Null
 
-# Step 0: Free backend port from stale processes (sandbox-safe: no Get-Process enumeration)
-# HARDENED 2026-09-17: was a blind Start-Sleep -Seconds 2, no verification the
-# port actually freed (TRAPS_AND_PITFALLS.md #36). Poll instead.
-Get-NetTCPConnection -LocalPort 11028 -ErrorAction SilentlyContinue | ForEach-Object {
-    Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue
-}
-$portFreeWaitSec = 15
-$portFreeElapsed = 0
-while ($portFreeElapsed -lt $portFreeWaitSec) {
-    Start-Sleep -Milliseconds 500
-    $portFreeElapsed += 0.5
-    if (-not (Get-NetTCPConnection -LocalPort 11028 -ErrorAction SilentlyContinue)) { break }
-}
-
 Write-Host "=== ${RepoName} Tauri Release Build ===" -ForegroundColor Cyan
 
 # Naked `bun` inherits whatever PATH the invoking shell happened to have,
@@ -29,18 +15,13 @@ $bunExe = Join-Path $env:USERPROFILE ".bun\bin\bun.exe"
 if (-not (Test-Path $bunExe)) { $bunExe = (Get-Command bun -ErrorAction SilentlyContinue).Source }
 if (-not $bunExe) { throw "bun not found - install from https://bun.sh" }
 
-# Step 0: Verify API_BASE matches backend port (catches "Failed to fetch" before Tauri build)
-$apiFile = Join-Path $Root "web_sota\src\lib\api.ts"
-if (Test-Path $apiFile) {
-    $apiContent = Get-Content $apiFile -Raw
-    if ($apiContent -match "127.0.0.1:(\d+)") {
-        $apiPort = [int]$Matches[1]
-        if ($apiPort -ne 11028) {
-            throw "API_BASE in $apiFile points to port $apiPort but backend serves on 11028. Fix before building - dev proxy masks this, prod will FAIL."
-        }
-        Write-Host "  API_BASE port: $apiPort (matches backend) OK" -ForegroundColor Green
-    }
-}
+# Step 0: the operator port is set in three files; a mismatch only shows up in the installed app.
+$rustPort = [regex]::Match((Get-Content "$PSScriptRoot\src\backend.rs" -Raw), 'BACKEND_PORT: u16 = (\d+)').Groups[1].Value
+if (-not $rustPort) { throw "BACKEND_PORT not found in native\src\backend.rs" }
+$apiMatch = [regex]::Match((Get-Content "$Root\web_sota\src\lib\api.ts" -Raw), 'TAURI_FALLBACK = "http://127\.0\.0\.1:(\d+)"')
+if ($apiMatch.Groups[1].Value -ne $rustPort) { throw "web_sota\src\lib\api.ts TAURI_FALLBACK does not use operator port $rustPort" }
+if ((Get-Content "$PSScriptRoot\tauri.conf.json" -Raw) -notmatch "connect-src 'self' http://127\.0\.0\.1:$rustPort ") { throw "tauri.conf.json CSP connect-src does not use operator port $rustPort" }
+Write-Host "  Operator port $rustPort matches in backend.rs, api.ts and CSP" -ForegroundColor Green
 
 # Step 1: TypeScript lint gate + frontend build
 $frontendDirs = @("web_sota", "webapp/frontend", "webapp")
@@ -98,46 +79,42 @@ if (Test-Path $specFile) {
     & $pyiExe "$specFile" --clean --noconfirm
     if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed with exit code $LASTEXITCODE" }
 
-    # Gate: smoke-test the frozen binary (catches ALL import crashes generically)
-    # HARDENED 2026-09-17: was a fixed 5s sleep then a single HasExited check -
-    # races against PyInstaller onefile cold-start, letting a broken binary read
-    # as "PASSED" (TRAPS_AND_PITFALLS.md #36a). Poll with a real timeout and
-    # require the port to actually open, not just "hasn't crashed yet".
+    # Gate: smoke-test the frozen binary. Free ephemeral port (11999 is used by other fleet
+    # repos), a real HTTP 200, and taskkill /T because a onefile exe is two processes
+    # (TAURI_PRODUCTION_PITFALLS.md section 16 #11 and #13).
     $frozenExe = "$Root\dist\${RepoName}-backend.exe"
-    Write-Host "  Smoke-testing frozen binary..." -ForegroundColor Yellow
-    $testPort = 11999  # ephemeral port to avoid collision
+    Write-Host "  Smoke-testing frozen binary (HTTP)..." -ForegroundColor Yellow
+    $probe = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, 0)
+    $probe.Start(); $testPort = $probe.LocalEndpoint.Port; $probe.Stop()
     $oldPort = $env:MCP_PORT
     $oldHost = $env:MCP_HOST
     $env:MCP_PORT = "$testPort"
     $env:MCP_HOST = "127.0.0.1"
-    $testProc = Start-Process -FilePath $frozenExe -NoNewWindow -PassThru -RedirectStandardError "$Root\dist\pyi-crash.log"
-    $maxWaitSec = 30
-    $pollMs = 500
-    $elapsedSec = 0
-    $portReady = $false
-    while ($elapsedSec -lt $maxWaitSec) {
-        Start-Sleep -Milliseconds $pollMs
-        $elapsedSec += $pollMs / 1000
-        if ($testProc.HasExited) { break }
-        $portReady = (Test-NetConnection -ComputerName 127.0.0.1 -Port $testPort -InformationLevel Quiet -WarningAction SilentlyContinue)
-        if ($portReady) { break }
-    }
+    $testProc = Start-Process -FilePath $frozenExe -NoNewWindow -PassThru -RedirectStandardError "$Root\dist\pyi-crash.log" -RedirectStandardOutput "$Root\dist\pyi-out.log"
     $env:MCP_PORT = $oldPort
     $env:MCP_HOST = $oldHost
-    if ($testProc.HasExited) {
-        $crash = Get-Content "$Root\dist\pyi-crash.log" -Raw -ErrorAction SilentlyContinue
-        throw "Frozen binary crashed on launch (exit $($testProc.ExitCode)) after ${elapsedSec}s:`n$crash"
+    $healthy = $false
+    for ($i = 0; $i -lt 120 -and -not $testProc.HasExited; $i++) {
+        Start-Sleep -Milliseconds 500
+        try {
+            $r = Invoke-WebRequest "http://127.0.0.1:$testPort/api/v1/diagnostics" -UseBasicParsing -TimeoutSec 5
+            if ($r.StatusCode -eq 200 -and ($r.Content | ConvertFrom-Json).tool_count -gt 0) { $healthy = $true; break }
+        } catch { }
     }
-    if (-not $portReady) {
-        $testProc.Kill()
-        $testProc.Dispose()
-        throw "Frozen binary never opened port $testPort within ${maxWaitSec}s - hung or failed silently. Check $Root\dist\pyi-crash.log"
+    $exited = $testProc.HasExited
+    if (-not $exited) { & taskkill.exe /F /T /PID $testProc.Id 2>&1 | Out-Null }
+    if (-not $healthy) {
+        $crash = Get-Content "$Root\dist\pyi-crash.log" -Tail 40 -ErrorAction SilentlyContinue
+        throw "Frozen binary did not answer /api/v1/diagnostics with tools on port $testPort (exited=$exited):`n$($crash -join "`n")"
     }
-    # Clean up test process
-    $testProc.Kill()
-    $testProc.Dispose()
-    Remove-Item "$Root\dist\pyi-crash.log" -Force -ErrorAction SilentlyContinue
-    Write-Host "  Frozen binary smoke test PASSED (port $testPort confirmed open after ${elapsedSec}s)" -ForegroundColor Green
+    Write-Host "  HTTP smoke test PASSED (200 with tools on port $testPort)" -ForegroundColor Green
+
+    Write-Host "  Smoke-testing frozen binary (stdio MCP handshake)..." -ForegroundColor Yellow
+    Remove-Item Env:\MCP_PORT -ErrorAction SilentlyContinue
+    & "$Root\.venv\Scripts\python.exe" "$Root\scripts\smoke_stdio.py" $frozenExe
+    $stdioExit = $LASTEXITCODE
+    $env:MCP_PORT = $oldPort
+    if ($stdioExit -ne 0) { throw "Frozen binary failed the stdio MCP handshake" }
 } else {
     Write-Host "  WARNING: spec file not found at $specFile - using existing backend exe if present" -ForegroundColor DarkYellow
 }
@@ -173,14 +150,15 @@ Pop-Location
 $distDir = Join-Path $Root "dist"
 New-Item -ItemType Directory -Force -Path $distDir | Out-Null
 $nsisDir = "$PSScriptRoot\target\release\bundle\nsis"
-if (Test-Path $nsisDir) { Copy-Item "$nsisDir\*-setup.exe" "$distDir\" -Force }
+$version = (Get-Content "$PSScriptRoot\tauri.conf.json" -Raw | ConvertFrom-Json).version
+$setupExe = Get-Item "$nsisDir\Inkscape MCP_${version}_x64-setup.exe"
+Copy-Item $setupExe.FullName "$distDir\${RepoName}-${version}-setup.exe" -Force
 $strayExe = "$PSScriptRoot\target\release\inkscape-mcp-backend.exe"
 if (Test-Path $strayExe) { Remove-Item $strayExe -Force; Write-Host "  Cleaned stray: $strayExe" -ForegroundColor DarkGray }
 
 # Step 5: Fleet shortcut (Tauri starts launcher)
 Write-Host "-> [5/5] Fleet shortcut..." -ForegroundColor Yellow
 $launcherDir = "D:\Dev\Tauri starts"
-$setupExe = Get-ChildItem "$nsisDir\*-setup.exe" | Select-Object -First 1
 if ($setupExe -and (Test-Path $launcherDir)) {
     $shortcutPath = Join-Path $launcherDir "${RepoName}-setup.lnk"
     try {
@@ -197,5 +175,4 @@ if ($setupExe -and (Test-Path $launcherDir)) {
 }
 
 Write-Host "=== Build complete ===" -ForegroundColor Green
-Write-Host "Ship: $nsisDir\*.exe"
-
+Write-Host "Ship: $distDir\${RepoName}-${version}-setup.exe"

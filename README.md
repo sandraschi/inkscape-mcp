@@ -43,12 +43,12 @@ installing Inkscape, then sets up the server and connects it to your AI app.
 
 ### Or do it yourself
 
-**Windows desktop app (with the dashboard):** download `inkscape-mcp-2.8.0-setup.exe` from
+**Windows desktop app (with the dashboard):** download `inkscape-mcp-2.8.1-setup.exe` from
 [Releases](https://github.com/sandraschi/inkscape-mcp/releases/latest) and run it. The installer is unsigned, so
 Windows SmartScreen may warn you: click **More info**, then **Run anyway**. Inkscape itself is a separate install
 (`winget install Inkscape.Inkscape`).
 
-**Claude Desktop only:** download `inkscape-mcp-2.8.0.mcpb` from [Releases](https://github.com/sandraschi/inkscape-mcp/releases/latest) and drag it onto Claude.
+**Claude Desktop only:** download `inkscape-mcp-2.8.1.mcpb` from [Releases](https://github.com/sandraschi/inkscape-mcp/releases/latest) and drag it onto Claude.
 
 **From source, with the dashboard in your browser:** get the repository, then double-click **`start.bat`**. It installs
 what is missing and opens `http://127.0.0.1:11029`. Steps: [INSTALL.md, Option C](INSTALL.md#option-c---from-source).

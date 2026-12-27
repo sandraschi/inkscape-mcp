@@ -1,6 +1,6 @@
 # Inkscape MCP - User Guide and Tutorials
 
-Version 2.8.0. This guide is the companion to system.md. It walks through installing and
+Version 2.8.1. This guide is the companion to system.md. It walks through installing and
 configuring the server, then gives concrete tutorials for the workflows people actually run:
 loading and editing SVG, converting formats, generating vector art from a prompt, running
 the agentic workflows, and handing assets off to the rest of the fleet. Each tutorial names

@@ -17,13 +17,13 @@ Install these if you don't have them already:
 
 ## Option A — Claude Desktop MCPB (Recommended)
 
-1. Download `inkscape-mcp-2.8.0.mcpb` from [Releases](https://github.com/sandraschi/inkscape-mcp/releases)
+1. Download `inkscape-mcp-2.8.1.mcpb` from [Releases](https://github.com/sandraschi/inkscape-mcp/releases)
 2. Open Claude Desktop → drag the file onto the window
 3. Start prompting: *"Create a bouncing circle animation"*
 
 ## Option B — Windows Desktop App
 
-1. Download `inkscape-mcp-2.8.0-setup.exe` from [Releases](https://github.com/sandraschi/inkscape-mcp/releases) and run it.
+1. Download `inkscape-mcp-2.8.1-setup.exe` from [Releases](https://github.com/sandraschi/inkscape-mcp/releases) and run it.
 2. The installer is unsigned. If Windows SmartScreen warns you, click **More info**, then **Run anyway**.
 3. Start **Inkscape MCP** from the Start menu. The dashboard opens in the app's own window.
 

@@ -1,4 +1,11 @@
 
+## [2.8.1] - 2026-12-27
+
+### Fixed
+- **The desktop app did not start on a PC without the Visual C++ runtime** ("VCRUNTIME140.dll was not found").
+  The runtime is now part of the app, and the build stops if the app needs that file again.
+- **The Claude Desktop bundle starts faster the first time** (issue #11): it no longer installs the development tools.
+
 ## [2.8.0] - 2026-12-22
 
 First release since 2.7.0; 2.7.1 and the two "Unreleased" sections below it were never published

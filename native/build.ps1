@@ -145,6 +145,10 @@ $env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path"
 npx @tauri-apps/cli build --bundles nsis
 if ($LASTEXITCODE -ne 0) { throw "Tauri build failed with exit code $LASTEXITCODE" }
 Pop-Location
+$shellExe = "$PSScriptRoot\target\release\$RepoName-native.exe"
+if ([Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($shellExe)).Contains("VCRUNTIME140.dll")) {
+    throw "$shellExe needs VCRUNTIME140.dll and would not start on a clean PC (see .cargo/config.toml)"
+}
 
 # Stage to repo dist/
 $distDir = Join-Path $Root "dist"

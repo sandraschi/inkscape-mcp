@@ -1,0 +1,4 @@
+# Link the C runtime into the exe. Without this the app needs vcruntime140.dll, which a clean Windows
+# does not have, and does not start. tauri-build 2.6 only does it when this variable is set.
+[env]
+STATIC_VCRUNTIME = { value = "true", force = true }

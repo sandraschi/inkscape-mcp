@@ -4,7 +4,8 @@
 ### Fixed
 - **The desktop app did not start on a PC without the Visual C++ runtime** ("VCRUNTIME140.dll was not found").
   The runtime is now part of the app, and the build stops if the app needs that file again.
-- **The Claude Desktop bundle starts faster the first time** (issue #11): it no longer installs the development tools.
+- The Claude Desktop bundle is started with `uv run --no-dev` (issue #11). This is a safeguard only: the bundle has had
+  its own package list without development tools since 2.8.0, and installs the same 82 packages as before.
 
 ## [2.8.0] - 2026-12-22
 

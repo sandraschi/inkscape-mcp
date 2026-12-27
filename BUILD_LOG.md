@@ -1,5 +1,26 @@
 # BUILD_LOG.md — inkscape-mcp NSIS Build Records
 
+## Build 2026-12-27 (v2.8.1)
+
+**Status:** both artifacts built from `b4cd739` in a clean clone (Python 3.12.9); the commit after it changes only
+`server.json`, `CHANGELOG.md` and this file. **Installer test in Windows Sandbox: not run yet.**
+
+| Artifact | Size, sha256 |
+|----------|--------------|
+| `inkscape-mcp-2.8.1-setup.exe` | 58.1 MB, `562753450c0f9131fe5c8abe61b80dfb426e9966b4f9f84eb8c66314bce417eb` |
+| `inkscape-mcp-2.8.1.mcpb` | 257 KB, `69354ade1910731effbcdb3f36d15303d79f54cfead21a819e255b7ec57b8adb` |
+
+- **BUG-139**: the 2.8.0 app imports `VCRUNTIME140.dll` and `VCRUNTIME140_1.dll` and does not start on a PC without the
+  Visual C++ runtime. `native/.cargo/config.toml` links the runtime into the exe. Checked with pefile on both exes taken
+  out of the finished installer: no `VCRUNTIME140*` or `MSVCP*` left. `native/build.ps1` now stops if it comes back.
+- **The build failed in a clean clone**: `npx tsc` does not find the compiler that bun installs (it worked in the old
+  checkout only because of leftovers from npm). It is started through bun now.
+- Phase 1 audit, read in the code: own port 11276 in shell, frontend and CSP, no relative API calls, hooks stop both
+  programs, no `.env` in the installer, exit ends the backend tree with `taskkill /T` on `Exit` (BUG-136).
+- Bundle: `--no-dev` (issue #11) makes no difference. 2.8.0 and 2.8.1 both install 82 packages and no development tools
+  on the first start.
+- CI steps in a clean clone: ruff, pyright, 249 tests, web build and biome pass.
+
 ## Build 2026-12-22 (v2.8.0)
 
 **Status:** both artifacts built from `4ae0bfb`; the tagged commit after it changes only `server.json` and this file. CUA smoke test 12/12 (installer sha256 `94df5be1cffc...`), backend sockets on 127.0.0.1 only.

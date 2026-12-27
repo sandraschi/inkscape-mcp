@@ -2,7 +2,17 @@
 # ruff: noqa: S310  (urlopen is only used for loopback health/diagnostics URLs built from config)
 """CUA smoke test for NSIS-installed fleet apps (pywinauto-mcp canary).
 
-CUA_SMOKE_VERSION = 18  (v18: nav actuation is UIA Invoke ONLY - coordinate
+CUA_SMOKE_VERSION = 28  (v28: a sidebar that cannot be scrolled fails the nav
+walk) (v27: the app's own WebView windows do not count as
+covering it) (v26: a first-run dialog is closed (config
+`first_run_close`), and the nav walk fails when something covers every page;
+only the sidebar's own column is scanned) (v25: a minimized window is restored before it is
+measured; page names are compared without their icon) (v24: one run at a time uses the screen; the app stays on top, so
+stray terminals cannot cover it; the app's own terminals fail the run) (v23: uninstall and log checks look at this
+app, and fail when it stays registered) (v22: window lookup no longer waits for
+hung programs) (v21: a missing window or unread bridge
+fails its phase, with the reason) (v20: OCR reads greyscale) (v19: a page covered by another
+window fails the nav walk) (v18: nav actuation is UIA Invoke ONLY - coordinate
 clicking removed entirely after fleet evidence (2026-11-07) proved pixel
 clicks on WebView2 links intermittently open link context menus instead of
 navigating, while OCR-against-sidebar-text cannot tell a menu from a
@@ -35,6 +45,7 @@ Phases (planned Phase 3): nav sidebar click-through, floating chat visibility.
 
 import argparse
 import hashlib
+import itertools
 import json
 import os
 import subprocess
@@ -67,7 +78,7 @@ def load_config(path: str | None = None) -> dict:
     return {k: _expand(v) for k, v in cfg.items()}
 
 
-CUA_SMOKE_VERSION = 18  # bump when template changes; see docstring
+CUA_SMOKE_VERSION = 28  # bump when template changes; see docstring
 
 
 def _check_version():
@@ -119,6 +130,7 @@ MAX_RETRY = 20
 RETRY_DELAY = 3
 
 _INSTALLED = False
+_STARTED = time.time()
 
 
 # ── Helpers (must be before CUA client) ────────────────────────────
@@ -130,6 +142,225 @@ def log(msg: str):
 
 def log_warn(msg: str):
     print(f"  [WARN] {msg}", flush=True)
+
+
+# ── One run at a time ───────────────────────────────────────────────
+
+_SCREEN_LOCK = None  # keeps the mutex handle; Windows frees the mutex when this process ends
+_LOCK_NAME = "Local\\fleet-cua-smoke"
+# Not in AppData: programs started by a packaged app get their own private copy of that.
+_HOLDER_FILE = os.path.join(os.environ.get("PUBLIC", r"C:\Users\Public"), "fleet-cua-smoke-holder.txt")
+
+
+def take_screen(wait_seconds: int):
+    """Wait until no other smoke run uses the desktop, then keep it until this process ends.
+
+    Two runs at once cover each other's app and both fail (2026-12-24: gazebo-mcp and
+    comfyops-mcp each spoiled a mujoco-mcp run). A named mutex needs no cleanup: Windows
+    releases it when its holder ends, also when it crashes or is killed."""
+    import ctypes
+    from ctypes import wintypes
+
+    global _SCREEN_LOCK, _STARTED
+    k = ctypes.WinDLL("kernel32", use_last_error=True)
+    k.CreateMutexW.restype = wintypes.HANDLE
+    k.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+    _SCREEN_LOCK = k.CreateMutexW(None, False, _LOCK_NAME)
+    if not _SCREEN_LOCK:
+        fatal(f"cannot open the screen lock (Windows error {ctypes.get_last_error()})")
+    started = time.monotonic()
+    next_note = 0.0
+    while True:
+        result = k.WaitForSingleObject(_SCREEN_LOCK, 1000)
+        if result in (0, 0x80):  # free, or left by a run that died
+            break
+        if result != 0x102:
+            fatal(f"waiting for the screen lock failed (Windows error {ctypes.get_last_error()})")
+        waited = time.monotonic() - started
+        if waited >= wait_seconds:
+            log(f"SCREEN BUSY: {_screen_holder()} still uses the screen after {int(waited)} s.")
+            log("Nothing was tested and no result was written. Run again later.")
+            sys.exit(3)
+        if waited >= next_note:
+            log(f"Waiting for the screen: {_screen_holder()} is using it ({int(waited)} of {wait_seconds} s)")
+            next_note = waited + 60
+    _STARTED = time.time()  # the wait does not belong to this run
+    try:
+        with open(_HOLDER_FILE, "w", encoding="utf-8") as f:
+            f.write(f"{PRODUCT_NAME} (process {os.getpid()}, since {time.strftime('%H:%M')})")
+    except OSError as e:
+        log(f"cannot note who holds the screen (the lock itself works): {e}")
+    log("Screen lock taken")
+
+
+def _screen_holder() -> str:
+    try:
+        with open(_HOLDER_FILE, encoding="utf-8") as f:
+            return f.read().strip() or "another smoke test"
+    except OSError:
+        return "another smoke test"
+
+
+# ── Other windows ───────────────────────────────────────────────────
+
+_TERMINAL_CLASSES = ("CASCADIA_HOSTING_WINDOW_CLASS", "ConsoleWindowClass")
+
+
+def _windows() -> list[dict]:
+    """Visible top-level windows, front to back."""
+    import ctypes
+    from ctypes import wintypes
+
+    u, dwm = ctypes.windll.user32, ctypes.windll.dwmapi
+    found: list[dict] = []
+
+    @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    def visit(hwnd, _):
+        h, cloaked = wintypes.HWND(hwnd), wintypes.DWORD()
+        dwm.DwmGetWindowAttribute(h, 14, ctypes.byref(cloaked), 4)  # 14: on another desktop, or suspended
+        if u.IsWindowVisible(h) and not u.IsIconic(h) and not cloaked.value:
+            title, cls = ctypes.create_unicode_buffer(300), ctypes.create_unicode_buffer(256)
+            r, pid = wintypes.RECT(), wintypes.DWORD()
+            u.GetWindowTextW(h, title, 300)
+            u.GetClassNameW(h, cls, 256)
+            u.GetWindowRect(h, ctypes.byref(r))
+            u.GetWindowThreadProcessId(h, ctypes.byref(pid))
+            found.append(
+                {
+                    "handle": hwnd,
+                    "title": title.value,
+                    "class": cls.value,
+                    "pid": pid.value,
+                    "rect": (r.left, r.top, r.right, r.bottom),
+                    "click_through": bool(u.GetWindowLongW(h, -20) & 0x20),  # overlays such as dictation bars
+                }
+            )
+        return True
+
+    u.EnumWindows(visit, 0)
+    return found
+
+
+def _processes() -> dict[int, tuple[int, str]]:
+    """Every running process: id -> (parent id, program name)."""
+    import ctypes
+    from ctypes import wintypes
+
+    class Entry(ctypes.Structure):
+        _fields_ = [
+            ("size", wintypes.DWORD),
+            ("usage", wintypes.DWORD),
+            ("pid", wintypes.DWORD),
+            ("heap", ctypes.c_size_t),
+            ("module", wintypes.DWORD),
+            ("threads", wintypes.DWORD),
+            ("parent", wintypes.DWORD),
+            ("priority", wintypes.LONG),
+            ("flags", wintypes.DWORD),
+            ("exe", ctypes.c_wchar * 260),
+        ]
+
+    k = ctypes.windll.kernel32
+    k.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
+    snap = wintypes.HANDLE(k.CreateToolhelp32Snapshot(2, 0))
+    entry, out = Entry(), {}
+    entry.size = ctypes.sizeof(Entry)
+    more = k.Process32FirstW(snap, ctypes.byref(entry))
+    while more:
+        out[entry.pid] = (entry.parent, entry.exe)
+        more = k.Process32NextW(snap, ctypes.byref(entry))
+    k.CloseHandle(snap)
+    return out
+
+
+def _covered_by(handle: int) -> str:
+    """Name the window that hides at least a tenth of the app; empty if the app can be seen.
+
+    The limit lets a notification in the corner pass, but not a terminal or a prompt."""
+    windows = _windows()
+    app = next((w for w in windows if w["handle"] == handle), None)
+    if app is None:
+        return "nothing: the app's window is closed or minimized"
+    left, top, right, bottom = app["rect"]
+    area = max(1, (right - left) * (bottom - top))
+    for w in windows[: windows.index(app)]:
+        if w["pid"] == app["pid"] or w["click_through"]:
+            continue
+        x0, y0, x1, y1 = w["rect"]
+        if max(0, min(right, x1) - max(left, x0)) * max(0, min(bottom, y1) - max(top, y0)) * 10 >= area:
+            parent, exe = _processes().get(w["pid"], (0, "unknown program"))
+            if parent == app["pid"] and exe.lower() == "msedgewebview2.exe":
+                continue  # the app's own WebView: part of the app, and often not even visible
+            return f"'{w['title'] or w['class']}' ({exe})"
+    return ""
+
+
+def _keep_on_top(handle: int):
+    """Keep the app above normal windows. A terminal that opens still takes the focus, but
+    can no longer hide the page."""
+    import ctypes
+    from ctypes import wintypes
+
+    topmost, nosize_nomove_noactivate = wintypes.HWND(-1), 0x1 | 0x2 | 0x10
+    ctypes.windll.user32.SetWindowPos(wintypes.HWND(handle), topmost, 0, 0, 0, 0, nosize_nomove_noactivate)
+
+
+class _TerminalWatch:
+    """Notes every terminal window that opens during the run, and which ones the app opened.
+
+    Windows Terminal owns the window, so its process says nothing about who caused it. Its
+    first title does: the path of the program inside. If the app started that very program
+    at the same time, the terminal is the app's."""
+
+    def __init__(self):
+        self.app_pid = 0
+        self.known: set[int] = set()
+        self.opened: dict[int, tuple[float, set[str]]] = {}  # window -> first seen, its titles
+        self.helpers: dict[int, tuple[float, str]] = {}  # process the app started -> first seen, name
+
+    def start(self, app_pid: int):
+        import threading
+
+        self.app_pid = app_pid
+        self.known = {w["handle"] for w in _windows() if w["class"] in _TERMINAL_CLASSES}
+        threading.Thread(target=self._run, daemon=True).start()
+
+    def _run(self):
+        family = {self.app_pid}
+        while True:
+            now = time.monotonic()
+            processes = _processes()
+            while new := [p for p, (parent, _) in processes.items() if parent in family and p not in family]:
+                family.update(new)
+                self.helpers.update({p: (now, processes[p][1].lower()) for p in new})
+            for w in _windows():
+                if w["class"] in _TERMINAL_CLASSES and w["handle"] not in self.known:
+                    self.opened.setdefault(w["handle"], (now, set()))[1].add(w["title"])
+            time.sleep(0.2)
+
+    def split(self) -> tuple[list[str], list[str]]:
+        """Titles of the terminals the app opened, and of all others."""
+        ours, others = [], []
+        for seen, titles in list(self.opened.values()):
+            programs = {os.path.basename(t).lower() for t in list(titles)}
+            helper = any(exe in programs and abs(seen - at) <= 3 for at, exe in list(self.helpers.values()))
+            (ours if helper else others).append(max(titles, key=len) or "untitled")
+        return ours, others
+
+    def check(self):
+        ours, others = self.split()
+        if others:
+            log(f"{len(others)} terminals opened during the run, not traced to the app: {sorted(set(others))[:5]}")
+        if ours:
+            phase_fail(
+                f"the app opened {len(ours)} terminal windows: {sorted(set(ours))[:5]}. "
+                f"Start helper programs with CREATE_NO_WINDOW (BUG-127)"
+            )
+        if not others:
+            log("No terminal opened during the run")
+
+
+_TERMINALS = _TerminalWatch()
 
 
 # ── Direct pywinauto (no pywinauto-mcp dependency) ─────────────────
@@ -147,13 +378,30 @@ def cua_available() -> bool:
     return _HAS_PYWAUTO
 
 
-def _find_tauri_window(title_re: str):
-    """Find Tauri webview window - excludes classic apps by class_name."""
-    wins = pywinauto.findwindows.find_elements(title_re=title_re)
-    tauri = [w for w in wins if w.class_name != "QMainWindow"]
-    if not tauri:
-        raise RuntimeError(f"No Tauri window found (classes: {set(w.class_name for w in wins)})")
-    return tauri[0].handle
+def _tauri_windows(title_re: str) -> list[int]:
+    """Handles of visible windows with that title, classic Qt apps excluded.
+
+    Straight from Windows: pywinauto's find_elements asks every window on the desktop for
+    its title and waits for the hung ones, 15 s per call with two hung apps open."""
+    import ctypes
+    import re
+    from ctypes import wintypes
+
+    u = ctypes.windll.user32
+    found: list[int] = []
+
+    @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    def visit(hwnd, _):
+        if u.IsWindowVisible(hwnd):
+            title, cls = ctypes.create_unicode_buffer(512), ctypes.create_unicode_buffer(256)
+            u.GetWindowTextW(hwnd, title, 512)
+            u.GetClassNameW(hwnd, cls, 256)
+            if re.match(title_re, title.value) and cls.value not in ("QMainWindow", "Ghost"):
+                found.append(hwnd)
+        return True
+
+    u.EnumWindows(visit, 0)
+    return found
 
 
 def _get_window(handle: int):
@@ -170,29 +418,25 @@ def cua_find_window(title_re: str = "", retry_seconds: int = 10) -> dict | None:
     is a common false-negative source (window genuinely appears a couple
     seconds later).
     """
-    import pywinauto
+    import ctypes
+    from ctypes import wintypes
 
     deadline = time.monotonic() + retry_seconds
+    why = "no visible window has that title"
     while True:
-        try:
-            wins = pywinauto.findwindows.find_elements(title_re=title_re)
-            tauri = [w for w in wins if w.class_name != "QMainWindow"]
-            if tauri:
-                handle = tauri[0].handle
-                app = pywinauto.Application(backend="uia").connect(handle=handle)
-                win = app.window(handle=handle)
-                win.wait("visible", timeout=5)
-                rect = win.rectangle()
-                w = rect.width if isinstance(rect.width, int) else rect.width()
-                h = rect.height if isinstance(rect.height, int) else rect.height()
+        handles = _tauri_windows(title_re)
+        if handles:
+            u, r, title = ctypes.windll.user32, wintypes.RECT(), ctypes.create_unicode_buffer(512)
+            if u.GetWindowRect(wintypes.HWND(handles[0]), ctypes.byref(r)):
+                u.GetWindowTextW(wintypes.HWND(handles[0]), title, 512)
                 return {
-                    "handle": handle,
-                    "title": win.window_text(),
-                    "rect": {"left": rect.left, "top": rect.top, "width": w, "height": h},
+                    "handle": handles[0],
+                    "title": title.value,
+                    "rect": {"left": r.left, "top": r.top, "width": r.right - r.left, "height": r.bottom - r.top},
                 }
-        except Exception:
-            pass
+            why = "the window closed while it was measured"
         if time.monotonic() >= deadline:
+            log(f"no usable window for '{title_re}': {why}")
             return None
         time.sleep(1)
 
@@ -202,15 +446,15 @@ def cua_screenshot(window_handle: int = 0, output_path: str = "") -> str | None:
     try:
         import pywinauto
 
-        wins = pywinauto.findwindows.find_elements(title_re=WINDOW_TITLE_RE)
-        tauri = [w for w in wins if w.class_name != "QMainWindow"]
-        if tauri:
-            app = pywinauto.Application(backend="uia").connect(handle=tauri[0].handle)
-            win = app.window(handle=tauri[0].handle)
+        handles = _tauri_windows(WINDOW_TITLE_RE)
+        if handles:
+            app = pywinauto.Application(backend="uia").connect(handle=handles[0])
+            win = app.window(handle=handles[0])
             capture = win.capture_as_image()
             capture.save(output_path)
             return output_path
-    except Exception:
+    except Exception as e:
+        log(f"screenshot failed: {type(e).__name__}: {e}")
         return None
 
 
@@ -234,13 +478,14 @@ def cua_ocr_text(window_handle: int = 0, image_path: str = "") -> str:
         if image_path and os.path.exists(image_path):
             from PIL import Image
 
-            return pytesseract.image_to_string(Image.open(image_path))
+            # greyscale: Tesseract missed most of a dark page in colour (arxiv-mcp 0.7.1)
+            return pytesseract.image_to_string(Image.open(image_path).convert("L"))
         if window_handle:
             from PIL import Image
 
             capture = cua_screenshot(window_handle, f"{image_path or 'capture'}.png")
             if capture and os.path.exists(capture):
-                return pytesseract.image_to_string(Image.open(capture))
+                return pytesseract.image_to_string(Image.open(capture).convert("L"))
     except Exception:
         pass
     return ""
@@ -386,8 +631,9 @@ def launch_app():
         for k, v in env_vars.items():
             env[k] = str(v)
             log(f"  Set env {k}={v}")
-    subprocess.Popen([exe], cwd=INSTALL_DIR, env=env)
+    app = subprocess.Popen([exe], cwd=INSTALL_DIR, env=env)
     log(f"Launched {exe}")
+    _TERMINALS.start(app.pid)
     for attempt in range(MAX_RETRY):
         try:
             resp = urllib.request.urlopen(f"{BACKEND_URL}{HEALTH_PATH}", timeout=5)
@@ -446,6 +692,7 @@ def _foreground_and_maximize(handle: int):
         w = app.window(handle=handle)
         w.set_focus()
         w.maximize()
+        _keep_on_top(handle)
         time.sleep(1)
     except Exception:
         pass
@@ -465,22 +712,38 @@ def _our_window_foreground(handle: int) -> bool:
         return False
 
 
-def _ensure_foreground(handle: int, tries: int = 3) -> bool:
-    """Re-foreground the target window; True if it now holds focus."""
+def _ensure_uncovered(handle: int, tries: int = 3) -> bool:
+    """Bring the target window back if another one covers it; True if it can be seen.
+
+    Focus is not needed: pages are opened through UIA and the wheel goes to the window
+    under the cursor. A terminal behind the app may hold the focus."""
     for _ in range(tries):
-        if _our_window_foreground(handle):
+        if not _covered_by(handle):
             return True
         _foreground_and_maximize(handle)
         time.sleep(1)
-    ok = _our_window_foreground(handle)
-    if not ok:
-        log("WARNING: could not reclaim foreground - skipping input this round")
-    return ok
+    what = _covered_by(handle)
+    if what:
+        log(f"WARNING: the app is covered by {what} - skipping input this round")
+    return not what
+
+
+def _capture_visible(handle: int, path: str) -> bool:
+    """Screenshot the window; False if another window covered it both times.
+
+    A page nobody could see must not pass (kicad-mcp 0.3.1: a firewall prompt
+    of another program covered four pages and the walk still said ok)."""
+    for _ in range(2):
+        _ensure_uncovered(handle)
+        cua_screenshot(handle, path)
+        if not _covered_by(handle):
+            return True
+    return False
 
 
 def _wheel(handle: int, x: int, y: int, notches_down: int) -> bool:
     """Roll the mouse wheel over (x, y). Positive notches_down scrolls down."""
-    if not _ensure_foreground(handle):
+    if not _ensure_uncovered(handle):
         return False
     try:
         import ctypes
@@ -498,11 +761,26 @@ def _wheel(handle: int, x: int, y: int, notches_down: int) -> bool:
     return True
 
 
+def _restore_if_minimized(handle: int) -> bool:
+    """Windows reports a minimized window as its small title bar (237x39 at 150%)."""
+    import ctypes
+
+    u = ctypes.windll.user32
+    if not handle or not u.IsIconic(handle):
+        return False
+    log_warn("The app's window was minimized: by someone at the screen, another program or the app. Restoring it")
+    u.ShowWindow(handle, 9)  # SW_RESTORE
+    time.sleep(1)
+    return True
+
+
 def verify_window():
     if not cua_available():
         log("CUA client unavailable -- window check skipped")
         return
     win = cua_find_window(WINDOW_TITLE_RE)
+    if win and _restore_if_minimized(win.get("handle", 0)):
+        win = cua_find_window(WINDOW_TITLE_RE)
     if win:
         r = win.get("rect", {}) or {}
         w = r.get("width", 0) or 0
@@ -511,8 +789,39 @@ def verify_window():
         if isinstance(w, int) and isinstance(h, int) and w > 0 and h > 0 and (w < 100 or h < 100):
             phase_fail(f"Window too small: {w}x{h}")
         _foreground_and_maximize(win.get("handle", 0))
+        _close_first_run(win.get("handle", 0))
     else:
-        log(f"Window matching '{WINDOW_TITLE_RE}' not found")
+        phase_fail(f"Window matching '{WINDOW_TITLE_RE}' not found")
+
+
+def _close_first_run(handle: int):
+    """Press the button that closes the app's first-run dialog, when the config names it.
+
+    A dialog that only a fresh PC shows covers every page: the walk then "verifies" twelve
+    pages by reading the same dialog twelve times (windows-computer-use-mcp, 2026-12-27).
+    """
+    name = cfg("first_run_close")
+    if not name:
+        return
+    import pywinauto
+
+    def button():
+        w = pywinauto.Application(backend="uia").connect(handle=handle).window(handle=handle)
+        return next((b for b in w.descendants(control_type="Button") if (b.window_text() or "").strip() == name), None)
+
+    for _ in range(10):
+        found = button()
+        if found:
+            break
+        time.sleep(2)
+    else:
+        log_warn(f"First-run button '{name}' not found (normal when the app has run on this PC before)")
+        return
+    found.invoke()
+    time.sleep(2)
+    if button():
+        phase_fail(f"First-run dialog still open after pressing '{name}'")
+    log(f"First-run dialog closed with '{name}'")
 
 
 # ── Phase 5: Screenshot ──────────────────────────────────────────────
@@ -603,7 +912,7 @@ def verify_webview_bridge(output_dir: str):
         log(f"WebView OCR text: {text[:200]}")
         phase_fail(f"WebView bridge not OK - likely API_BASE/CSP/CORS (expected '{BRIDGE_OK_TEXT}')")
     else:
-        log("WebView bridge check skipped (no OCR available)")
+        phase_fail("WebView bridge not checked: no screenshot, or no text read from it")
 
 
 # ── Phase 9: Nav click-through ──────────────────────────────────────
@@ -651,11 +960,13 @@ def _verify_page_ocr(text: str, label: str, expected: str) -> bool:
 _NAV_STATE = {"pages": 0}  # pages visited by the last nav walk; feeds the backend-receipt phase
 
 
-def _sidebar_links(w):
+def _sidebar_links(w, column=None):
     """Sidebar links read from the live UI, top to bottom, as [(label, element)].
 
     The sidebar is the largest group of visible, labelled Hyperlinks sharing one x-extent,
-    so in-page links elsewhere on the page are not mistaken for navigation.
+    so in-page links elsewhere on the page are not mistaken for navigation. Pass that
+    x-extent as `column` once it is known: when the sidebar scrolls away with the page, an
+    in-page list of links can become the largest group.
     """
     columns = {}
     for el in w.descendants(control_type="Hyperlink"):
@@ -667,10 +978,9 @@ def _sidebar_links(w):
         except Exception:  # element vanished mid-scan, next pass re-reads it
             continue
         columns.setdefault((rect.left, rect.right), []).append((rect.top, label, el))
-    if not columns:
-        return []
+    entries = columns.get(column, []) if column else max(columns.values(), key=len, default=[])
     seen, links = set(), []
-    for _top, label, el in sorted(max(columns.values(), key=len), key=lambda item: item[0]):
+    for _top, label, el in sorted(entries, key=lambda item: item[0]):
         if label not in seen:
             seen.add(label)
             links.append((label, el))
@@ -769,6 +1079,12 @@ def _menu_text_present(text: str) -> bool:
     return "open link in new window" in lowered or ("save link as" in lowered and "copy link" in lowered)
 
 
+def _plain_name(label: str) -> str:
+    """The page name without a leading icon, which OCR cannot read."""
+    start = next((i for i, c in enumerate(label) if c.isalnum()), 0)
+    return label[start:].strip().lower()
+
+
 def _ocr_main_panel_text(snap_path: str) -> str:
     """OCR the main content area only (right ~78% of the screenshot).
 
@@ -787,7 +1103,7 @@ def _ocr_main_panel_text(snap_path: str) -> str:
                 import pytesseract
 
                 pytesseract.pytesseract.tesseract_cmd = r"C:\Program Files\Tesseract-OCR\tesseract.exe"
-                return pytesseract.image_to_string(crop)
+                return pytesseract.image_to_string(crop.convert("L"))
             except Exception:
                 return ""
     except Exception:
@@ -806,6 +1122,29 @@ def _menu_open(w) -> bool:
     except Exception:
         pass
     return False
+
+
+def _pages_covered(snaps: list) -> bool:
+    """True if the middle of the window never changes from page to page: something covers them all.
+
+    Measured on six apps: real pages differ by 1 to 29 percent there, a few pairs of empty
+    pages by 0; behind a dialog every pair differs by 0.
+    """
+    from PIL import Image, ImageChops
+
+    middles = []
+    for path in snaps:
+        with Image.open(path) as im:
+            w, h = im.size
+            box = (int(w * 0.35), int(h * 0.3), int(w * 0.7), int(h * 0.8))
+            middles.append(im.convert("L").crop(box).resize((160, 100)))
+    if len(middles) < 3:
+        return False
+    for a, b in itertools.pairwise(middles):
+        pixels = ImageChops.difference(a, b).tobytes()
+        if sum(p > 40 for p in pixels) > len(pixels) * 0.005:
+            return False
+    return True
 
 
 def _log_nav_changes(snap_dir: str, labels: list):
@@ -878,10 +1217,11 @@ def nav_click_through(output_dir: str):
         stable_rounds = 0
         for _ in range(15):
             if not _scroll_sidebar(w, handle, viewport, 3):
-                break
-            time.sleep(0.4)
+                # comms-mcp 0.9.2: 5 of 15 pages were never opened and the run still passed
+                phase_fail("the sidebar could not be scrolled, so pages below the visible part are unchecked")
+            time.sleep(1.2)  # a slow PC reports the new positions late
             grown = False
-            for label, _el in _sidebar_links(w):
+            for label, _el in _sidebar_links(w, viewport):
                 if label not in seen:
                     seen.append(label)
                     grown = True
@@ -889,10 +1229,13 @@ def nav_click_through(output_dir: str):
                 stable_rounds = 0
             else:
                 stable_rounds += 1
-                if stable_rounds >= 2:
+                if stable_rounds >= 3:
                     break
         if len(seen) > len(labels):
             log(f"Scrolling discovery added {len(seen) - len(labels)} below-fold pages")
+        else:
+            _capture_visible(handle, os.path.join(snap_dir, "scrolled.png"))
+            log("Scrolling the sidebar showed no further pages (picture: scrolled.png)")
         labels = seen
         _scroll_sidebar(w, handle, viewport, -30)
         time.sleep(0.6)
@@ -909,9 +1252,10 @@ def nav_click_through(output_dir: str):
         if label not in labels
     ]
     previous = None
+    snaps: list = []
     for index, label in enumerate(labels, 1):
         try:
-            _ensure_foreground(handle)
+            _ensure_uncovered(handle)
             viewport = _sidebar_viewport(w)
             el = _scroll_into_view(w, handle, label, viewport)
             if el is None:
@@ -927,10 +1271,11 @@ def nav_click_through(output_dir: str):
 
             menu_free = False
             for _attempt in (1, 2):
-                cua_screenshot(handle, snap_path)
+                visible = _capture_visible(handle, snap_path)
                 text_full = cua_ocr_text(handle, snap_path)
                 if _menu_open(w) or _menu_text_present(text_full):
                     log(f"Nav '{label}': context menu detected - dismissing and re-invoking once")
+                    _foreground_and_maximize(handle)  # Escape needs the focus
                     _release_mouse(handle)
                     time.sleep(0.5)
                     if _invoke(el):
@@ -944,14 +1289,16 @@ def nav_click_through(output_dir: str):
                 failures.append((label, "context menu persisted after dismiss + re-invoke"))
                 continue
 
-            slug = "".join(c if c.isalnum() else "-" for c in label.lower()).strip("-")
-            snap_path = os.path.join(snap_dir, f"nav-{index:02d}-{slug}.png")
-            cua_screenshot(handle, snap_path)
+            if not visible:
+                what = _covered_by(handle) or "a window that is gone again"
+                failures.append((label, f"covered by {what}: page not verified, see the screenshot and rerun"))
+                continue
             with open(snap_path, "rb") as f:
                 digest = hashlib.md5(f.read(), usedforsecurity=False).hexdigest()
             if digest == previous:
                 failures.append((label, "screenshot identical to the previous page: navigation had no visible effect"))
             previous = digest
+            snaps.append(snap_path)
 
             text = text_full
             if not _verify_page_ocr(text, label, ""):
@@ -961,7 +1308,7 @@ def nav_click_through(output_dir: str):
             # on every page, so a full-screenshot match cannot distinguish a
             # real navigation from a context menu sitting over the sidebar.
             main_text = _ocr_main_panel_text(snap_path)
-            if label.lower() not in main_text.lower():
+            if _plain_name(label) not in main_text.lower():
                 log_warn(f"Page '{label}': name not found in main-panel OCR (title may differ; check the screenshot)")
             log(f"Nav {index}/{len(labels)} '{label}': ok")
         except PhaseFailed:
@@ -973,6 +1320,10 @@ def nav_click_through(output_dir: str):
 
     _release_mouse(handle)
     _NAV_STATE["pages"] = len(labels)
+    if _pages_covered(snaps):
+        failures.append(
+            ("all pages", "the middle of the window never changes: a dialog covers them (set first_run_close)")
+        )
     if failures:
         phase_fail(f"nav walk problems: {failures}")
     log(f"All {len(labels)} discovered pages navigated, each visibly different from the last")
@@ -1048,10 +1399,22 @@ def _get_request_log_count() -> int:
 
 def analyze_logs():
     """Read the Tauri app logs and report errors/warnings."""
-    log_paths = [
-        os.path.join(INSTALL_DIR, "pywinauto-mcp.log"),
-        os.path.expandvars(r"%APPDATA%\com.sandraschi.pywinauto-mcp\logs\backend-spawn.log"),
-    ]
+    repo = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    log_paths = []
+    for conf in ("native", "src-tauri"):
+        try:
+            with open(os.path.join(repo, conf, "tauri.conf.json"), encoding="utf-8") as f:
+                logs = os.path.join(os.environ["LOCALAPPDATA"], json.load(f)["identifier"], "logs")
+        except (OSError, ValueError, KeyError):
+            continue
+        # written since this run started: older logs belong to earlier builds
+        log_paths += [
+            os.path.join(logs, n)
+            for n in (os.listdir(logs) if os.path.isdir(logs) else [])
+            if n.endswith(".log") and os.path.getmtime(os.path.join(logs, n)) >= _STARTED
+        ]
+    if not log_paths:
+        log_warn("no app log from this run found, nothing analyzed")
     errors = []
     warnings = []
 
@@ -1077,7 +1440,7 @@ def analyze_logs():
         for err in errors[:10]:
             log(f"  ! {err[:200]}")
     else:
-        log("No errors found in logs")
+        log(f"No errors found in {len(log_paths)} log files")
 
     if warnings:
         log(f"Warnings: {len(warnings)}")
@@ -1099,24 +1462,33 @@ def uninstall():
         return
     r = subprocess.run([uninstaller, "/S"], capture_output=True, timeout=60)
     log(f"Uninstaller exited with code {r.returncode}")
-    time.sleep(2)
-    remaining = subprocess.run(
-        [
-            "powershell",
-            "-NoProfile",
-            "-Command",
-            "Get-ItemProperty 'HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*' "
-            "-ErrorAction SilentlyContinue | "
-            f"Where-Object {{ $_.DisplayName -like '{REGISTRY_FILTER}' }}",
-        ],
-        capture_output=True,
-        text=True,
-        timeout=15,
-    )
-    if remaining.stdout.strip():
-        log("WARNING: App may still be registered")
-    else:
-        log("Clean: app uninstalled")
+    # The NSIS uninstaller hands over to a copy of itself and returns at once: wait for the result.
+    for _ in range(30):
+        time.sleep(2)
+        if not _registered_apps():
+            log("Clean: app uninstalled")
+            return
+    phase_fail(f"still registered 60 s after uninstalling: {_registered_apps()}")
+
+
+def _registered_apps() -> list[str]:
+    """Uninstall entries that match, read directly (a PowerShell query timed out on a busy PC)."""
+    import fnmatch
+    import winreg
+
+    found = []
+    path = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"
+    for root in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
+        with winreg.OpenKey(root, path) as key:
+            for i in range(winreg.QueryInfoKey(key)[0]):
+                try:
+                    with winreg.OpenKey(key, winreg.EnumKey(key, i)) as entry:
+                        name = str(winreg.QueryValueEx(entry, "DisplayName")[0])
+                except OSError:
+                    continue
+                if fnmatch.fnmatch(name.lower(), REGISTRY_FILTER.lower()):
+                    found.append(name)
+    return found
 
 
 # ── Main ──────────────────────────────────────────────────────────────
@@ -1168,6 +1540,7 @@ def main():
     parser.add_argument("--installer", help="Path to NSIS installer .exe")
     parser.add_argument("--config", help="Path to cua-nsis-config.json")
     parser.add_argument("--output-dir", default="cua-reports", help="Screenshot output directory")
+    parser.add_argument("--screen-wait", type=int, default=2400, help="Seconds to wait for another run to end")
     args = parser.parse_args()
 
     if args.config:
@@ -1200,6 +1573,7 @@ def main():
         (False, "Nav click-through", _run_nav_and_capture_baseline),
         (False, "Backend-receipt proof", lambda: verify_backend_received_requests(_nav_baseline["count"])),
         (False, "Analyze app logs", analyze_logs),
+        (False, "No terminals opened by the app", _TERMINALS.check),
         (False, "Uninstall", uninstall),
     ]
 
@@ -1217,6 +1591,7 @@ def main():
         print("  !!! Run: uv add --dev pywinauto pillow pytesseract     !!!")
         print("  !!! This run cannot verify the UI actually works.\n")
 
+    take_screen(args.screen_wait)
     try:
         for is_fatal, name, fn in phases:
             print(f"  Phase {phases.index((is_fatal, name, fn)) + 1}: {name}")

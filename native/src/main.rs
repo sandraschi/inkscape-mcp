@@ -62,7 +62,7 @@ fn main() {
             .build(tauri::generate_context!())
             .expect("error building tauri application")
             .run(|app, event| {
-                if let tauri::RunEvent::Exit = event {
+                if let tauri::RunEvent::Exit | tauri::RunEvent::ExitRequested { .. } = event {
                     stop_managed_child(&app.state::<BackendProcess>());
                 }
             });

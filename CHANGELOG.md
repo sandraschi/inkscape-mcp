@@ -4,6 +4,8 @@
 ### Fixed
 - **The desktop app did not start on a PC without the Visual C++ runtime** ("VCRUNTIME140.dll was not found").
   The runtime is now part of the app, and the build stops if the app needs that file again.
+- **Closing the app now stops its server.** The fix in 2.8.0 did not work on a clean Windows: the server kept running
+  after the window was closed.
 - The Claude Desktop bundle is started with `uv run --no-dev` (issue #11). This is a safeguard only: the bundle has had
   its own package list without development tools since 2.8.0, and installs the same 82 packages as before.
 

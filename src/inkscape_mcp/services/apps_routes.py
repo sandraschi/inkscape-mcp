@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 from pathlib import Path
 from typing import Any
 
@@ -221,7 +222,13 @@ exit 1
         return False
 
 
+# Registry ids are words joined by "." or "/". Anything else ("..", a drive, a backslash) could leave the repos folder.
+_APP_ID = re.compile(r"\w[\w-]*(?:[./]\w[\w-]*)*", re.ASCII)
+
+
 def _find_starts_for_id(app_id: str) -> list[str]:
+    if not _APP_ID.fullmatch(app_id):
+        return []
     candidates: list[str] = []
 
     def _try_ids(base_id: str) -> list[str]:
